@@ -4,14 +4,13 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
-import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
-import android.widget.TextView;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.inputmethodservice.InputMethodService;
@@ -23,10 +22,13 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.TextView;
 
+import java.lang.ref.WeakReference;
 import java.util.Locale;
 
 /**
@@ -53,10 +55,12 @@ final class GboardClipboardBackspaceButton {
             if (host == null) {
                 return;
             }
-            View existing = findTaggedView(host, BUTTON_TAG);
-            if (!enabled) {
-                if (existing != null && existing.getParent() instanceof ViewGroup parent) {
-                    parent.removeView(existing);
+            // Remove any stale button that may have been left on a shared ancestor.
+            removeStaleButtonsAbove(host);
+            View existing = findDirectChildByTag(host, BUTTON_TAG);
+            if (!enabled || !shouldKeepVisible(recycler)) {
+                if (existing != null) {
+                    removeFromParent(existing);
                 }
                 return;
             }
@@ -64,47 +68,95 @@ final class GboardClipboardBackspaceButton {
             int bgColor = dark ? 0xFF2B2D33 : 0xFFFFFFFF;
             int strokeColor = dark ? 0x24FFFFFF : 0x1A000000;
             int iconColor = dark ? 0xFFF1F3F4 : 0xFF1C1B1F;
-            if (existing instanceof ImageButton button) {
+            if (existing instanceof BackspaceFab button) {
                 updateButtonAppearance(button, bgColor, strokeColor, iconColor);
-                if (button.getParent() != host) {
-                    if (button.getParent() instanceof ViewGroup oldParent) {
-                        oldParent.removeView(button);
-                    }
-                    attachButton(host, button);
-                }
-                bindDetachCleanup(recycler, button);
+                button.bindTargetRecycler(recycler);
+                button.setVisibility(View.VISIBLE);
+                button.bringToFront();
                 return;
             }
-            ImageButton button = createButton(context, bgColor, strokeColor, iconColor);
+            if (existing != null) {
+                removeFromParent(existing);
+            }
+            BackspaceFab button = createButton(context, bgColor, strokeColor, iconColor);
+            button.bindTargetRecycler(recycler);
             attachButton(host, button);
-            bindDetachCleanup(recycler, button);
         } catch (Throwable ignored) {
             // Never disrupt Gboard's stock clipboard layout.
         }
     }
 
-    private static FrameLayout findOverlayHost(View recycler) {
+    static boolean shouldKeepVisible(View recycler) {
+        return recycler != null && recycler.isAttachedToWindow() && recycler.isShown();
+    }
+
+    /**
+     * Picks the innermost FrameLayout ancestor inside the Clipboard panel rather than climbing
+     * to the shared keyboard-base-area container (which stays visible on QWERTY).
+     */
+    static FrameLayout findOverlayHost(View recycler) {
         View current = recycler;
-        FrameLayout fallback = null;
+        FrameLayout sharedFallback = null;
         for (int depth = 0; depth < 8 && current != null; depth++) {
             if (current.getParent() instanceof ViewGroup parent) {
                 if (parent instanceof FrameLayout frame) {
-                    fallback = frame;
-                    Object tag = frame.getTag();
-                    if (tag instanceof String s && s.contains("keyboard-base-area")) {
-                        return frame;
+                    if (isSharedKeyboardContainer(frame)) {
+                        if (sharedFallback == null) {
+                            sharedFallback = frame;
+                        }
+                        break;
                     }
+                    return frame;
                 }
                 current = parent;
             } else {
                 break;
             }
         }
-        return fallback;
+        return sharedFallback;
     }
 
-    private static ImageButton createButton(Context context, int bgColor, int strokeColor, int iconColor) {
-        ImageButton button = new ImageButton(context);
+    static boolean isSharedKeyboardContainer(View view) {
+        Object tag = view == null ? null : view.getTag();
+        if (!(tag instanceof String s)) {
+            return false;
+        }
+        return s.contains("keyboard-base-area") || s.contains("keyboard-outline");
+    }
+
+    private static void removeStaleButtonsAbove(View host) {
+        View current = host;
+        for (int depth = 0; depth < 6 && current != null; depth++) {
+            if (current.getParent() instanceof ViewGroup parent) {
+                View stale = findDirectChildByTag(parent, BUTTON_TAG);
+                if (stale != null) {
+                    parent.removeView(stale);
+                }
+                current = parent;
+            } else {
+                break;
+            }
+        }
+    }
+
+    private static View findDirectChildByTag(ViewGroup parent, String tag) {
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            View child = parent.getChildAt(i);
+            if (tag.equals(child.getTag())) {
+                return child;
+            }
+        }
+        return null;
+    }
+
+    private static void removeFromParent(View view) {
+        if (view != null && view.getParent() instanceof ViewGroup parent) {
+            parent.removeView(view);
+        }
+    }
+
+    private static BackspaceFab createButton(Context context, int bgColor, int strokeColor, int iconColor) {
+        BackspaceFab button = new BackspaceFab(context);
         button.setTag(BUTTON_TAG);
         button.setContentDescription(isRussian(context) ? "Удалить символ" : "Backspace");
         button.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
@@ -139,25 +191,6 @@ final class GboardClipboardBackspaceButton {
         params.setMargins(0, 0, marginPx, marginPx);
         host.addView(button, params);
         button.bringToFront();
-    }
-
-    private static void bindDetachCleanup(View recycler, ImageButton button) {
-        if (Boolean.TRUE.equals(recycler.getTag(BUTTON_TAG.hashCode()))) {
-            return;
-        }
-        recycler.setTag(BUTTON_TAG.hashCode(), Boolean.TRUE);
-        recycler.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override
-            public void onViewAttachedToWindow(View v) {
-            }
-
-            @Override
-            public void onViewDetachedFromWindow(View v) {
-                if (button.getParent() instanceof ViewGroup parent) {
-                    parent.removeView(button);
-                }
-            }
-        });
     }
 
     private static void installTouchRepeatHandler(ImageButton button) {
@@ -223,24 +256,6 @@ final class GboardClipboardBackspaceButton {
         return null;
     }
 
-    private static View findTaggedView(View view, String tag) {
-        if (view == null) {
-            return null;
-        }
-        if (tag.equals(view.getTag())) {
-            return view;
-        }
-        if (view instanceof ViewGroup group) {
-            for (int i = 0; i < group.getChildCount(); i++) {
-                View match = findTaggedView(group.getChildAt(i), tag);
-                if (match != null) {
-                    return match;
-                }
-            }
-        }
-        return null;
-    }
-
     private static boolean isKeyboardDarkTheme(View host, Context context) {
         View current = host;
         for (int depth = 0; depth < 6 && current != null; depth++) {
@@ -294,6 +309,49 @@ final class GboardClipboardBackspaceButton {
     private static int dpToPx(Context context, int dp) {
         float density = context.getResources().getDisplayMetrics().density;
         return Math.max(1, Math.round(dp * density));
+    }
+
+    /**
+     * Self-policing FAB that automatically removes itself the instant the Clipboard RecyclerView
+     * is hidden, detached, or replaced by the main QWERTY layout.
+     */
+    private static final class BackspaceFab extends ImageButton {
+        private WeakReference<View> targetRecyclerRef = new WeakReference<>(null);
+        private final ViewTreeObserver.OnPreDrawListener preDrawListener = () -> {
+            if (!shouldKeepVisible(targetRecyclerRef.get())) {
+                setVisibility(View.GONE);
+                post(() -> removeFromParent(BackspaceFab.this));
+                return false;
+            }
+            return true;
+        };
+
+        BackspaceFab(Context context) {
+            super(context);
+        }
+
+        void bindTargetRecycler(View recycler) {
+            targetRecyclerRef = new WeakReference<>(recycler);
+        }
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            ViewTreeObserver vto = getViewTreeObserver();
+            if (vto != null && vto.isAlive()) {
+                vto.removeOnPreDrawListener(preDrawListener);
+                vto.addOnPreDrawListener(preDrawListener);
+            }
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            ViewTreeObserver vto = getViewTreeObserver();
+            if (vto != null && vto.isAlive()) {
+                vto.removeOnPreDrawListener(preDrawListener);
+            }
+            super.onDetachedFromWindow();
+        }
     }
 
     /** Crisp Material-style Backspace vector icon drawn directly via Canvas. */
