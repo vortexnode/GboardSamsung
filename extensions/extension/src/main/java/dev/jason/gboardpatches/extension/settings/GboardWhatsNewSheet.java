@@ -3,6 +3,8 @@ package dev.jason.gboardpatches.extension.settings;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -28,6 +30,8 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+
+import java.io.InputStream;
 
 import dev.jason.gboardpatches.extension.R;
 
@@ -202,13 +206,16 @@ final class GboardWhatsNewSheet {
                 }
 
                 if (i == 0) {
-                    addPreviewImage(activity, block,
-                            nightMode ? R.drawable.whats_new_shortcuts_dark : R.drawable.whats_new_shortcuts_light);
-                    addPreviewImage(activity, block,
-                            nightMode ? R.drawable.whats_new_toolbar_dark : R.drawable.whats_new_toolbar_light);
+                    addPreviewAsset(activity, block,
+                            nightMode ? "settings-previews/whatsnew/shortcuts_dark.jpg"
+                                    : "settings-previews/whatsnew/shortcuts_light.jpg");
+                    addPreviewAsset(activity, block,
+                            nightMode ? "settings-previews/whatsnew/toolbar_dark.jpg"
+                                    : "settings-previews/whatsnew/toolbar_light.jpg");
                 } else if (i == 4) {
-                    addPreviewImage(activity, block,
-                            nightMode ? R.drawable.whats_new_clipboard_dark : R.drawable.whats_new_clipboard_light);
+                    addPreviewAsset(activity, block,
+                            nightMode ? "settings-previews/whatsnew/clipboard_dark.jpg"
+                                    : "settings-previews/whatsnew/clipboard_light.jpg");
                 }
 
                 LinearLayout.LayoutParams blockLp = new LinearLayout.LayoutParams(
@@ -326,10 +333,14 @@ final class GboardWhatsNewSheet {
     }
 
 
-    private static void addPreviewImage(Activity activity, LinearLayout parent, int drawableResId) {
-        try {
+    private static void addPreviewAsset(Activity activity, LinearLayout parent, String assetPath) {
+        try (InputStream stream = activity.getAssets().open(assetPath)) {
+            Bitmap bitmap = BitmapFactory.decodeStream(stream);
+            if (bitmap == null) {
+                return;
+            }
             ImageView preview = new ImageView(activity);
-            preview.setImageResource(drawableResId);
+            preview.setImageBitmap(bitmap);
             preview.setAdjustViewBounds(true);
             preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
             GradientDrawable mask = new GradientDrawable();
@@ -340,11 +351,11 @@ final class GboardWhatsNewSheet {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.topMargin = dp(activity, 4);
-            lp.bottomMargin = dp(activity, 10);
+            lp.topMargin = dp(activity, 8);
+            lp.bottomMargin = dp(activity, 2);
             parent.addView(preview, lp);
         } catch (Throwable ignored) {
-            // Never disrupt What's New dialog if preview drawable fails to decode.
+            // Never disrupt What's New dialog if preview asset fails to decode.
         }
     }
 
