@@ -134,6 +134,8 @@ public final class GboardLongPressQuickActionsRuntime {
                     service, actionTypeName, pressText, selectedCode)) {
                 return true;
             }
+            GboardPunctuationSpaceRuntime.maybeStripSpaceBeforePunctuation(
+                    service, actionTypeName, pressText, selectedCode);
             boolean enabled = GboardLongPressQuickActionsRuntimeSettings.isEnabled();
             boolean quickActionEvent = GboardLongPressQuickActionsPolicy
                     .isQuickActionEvent(keyId, pressText, actionTypeName, selectedCode);

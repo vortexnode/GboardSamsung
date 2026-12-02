@@ -10,6 +10,8 @@ import dev.jason.gboardpatches.extension.R;
 import dev.jason.gboardpatches.extension.editingaccesspoints.GboardEditingAccessPointsSettingsFeature;
 import dev.jason.gboardpatches.extension.calculator.GboardCalculatorSettingsFeature;
 import dev.jason.gboardpatches.extension.longpressquickactions.GboardLongPressQuickActionsSettingsFeature;
+import dev.jason.gboardpatches.extension.keyeffects.GboardCustomSoundsSettingsFeature;
+import dev.jason.gboardpatches.extension.longpressquickactions.GboardPunctuationSpaceSettingsFeature;
 import dev.jason.gboardpatches.extension.longpressquickactions.GboardWhatsAppEnterSettingsFeature;
 import dev.jason.gboardpatches.extension.manualincognito.GboardManualIncognitoSettingsFeature;
 import dev.jason.gboardpatches.extension.quickinsert.GboardQuickInsertSettingsFeature;
@@ -48,7 +50,9 @@ public final class GboardKeyboardToolsSettingsGroupFeature
                         new GboardSwipeDismissSettingsFeature(context),
                         new GboardKeypressHapticsSettingsFeature(context),
                         new GboardTextShortcutsSettingsFeature(context),
-                        new GboardWhatsAppEnterSettingsFeature(context)));
+                        new GboardWhatsAppEnterSettingsFeature(context),
+                        new GboardPunctuationSpaceSettingsFeature(context),
+                        new GboardCustomSoundsSettingsFeature(context)));
     }
 
     @Override
