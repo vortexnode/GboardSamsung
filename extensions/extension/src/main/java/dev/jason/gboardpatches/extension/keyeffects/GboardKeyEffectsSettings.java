@@ -286,94 +286,83 @@ public final class GboardKeyEffectsSettings {
         }
     }
 
-    public static String getCustomSoundPack(Context context) {
+    public static String getActiveSoundPack(Context context) {
         String pack = readString(context, PREF_CUSTOM_SOUND_PACK, "");
         return pack == null ? "" : pack.trim();
     }
 
-    public static boolean writeCustomSoundPack(Context context, String packName) {
+    public static boolean writeActiveSoundPack(Context context, String packName) {
         return writeString(context, PREF_CUSTOM_SOUND_PACK, packName == null ? "" : packName.trim());
     }
 
     public static int getCustomSoundVolume(Context context) {
-        return clamp(readInt(context, PREF_CUSTOM_SOUND_VOLUME, DEFAULT_CUSTOM_SOUND_VOLUME), 10, 100);
+        return clamp(readInt(context, PREF_CUSTOM_SOUND_VOLUME, DEFAULT_CUSTOM_SOUND_VOLUME),
+                10, 100);
     }
 
     public static boolean writeCustomSoundVolume(Context context, int volume) {
         return writeInt(context, PREF_CUSTOM_SOUND_VOLUME, clamp(volume, 10, 100));
     }
 
-    private static int clamp(int value, int min, int max) {
-        return Math.max(min, Math.min(max, value));
+    private static int readInt(Context context, String key, int def) {
+        return GboardPatchesSettings.readRuntimeSetting(
+                context,
+                prefs -> {
+                    Object raw = prefs.getAll().get(key);
+                    if (raw instanceof Integer i) return i;
+                    if (raw instanceof Number n) return n.intValue();
+                    if (raw instanceof String s) {
+                        try { return Integer.parseInt(s); } catch (NumberFormatException ignored) {}
+                    }
+                    return def;
+                },
+                def);
     }
 
-    private static boolean readBoolean(Context context, String key, boolean fallback) {
-        if (context == null) return fallback;
-        try {
-            Object v = GboardPatchesSettings.readRuntimeSetting(context, key, fallback);
-            if (v instanceof Boolean b) return b;
-        } catch (Throwable ignored) {
-        }
-        return fallback;
+    private static boolean readBoolean(Context context, String key, boolean def) {
+        return GboardPatchesSettings.readRuntimeSetting(
+                context,
+                prefs -> {
+                    Object raw = prefs.getAll().get(key);
+                    if (raw instanceof Boolean b) return b;
+                    if (raw instanceof String s) {
+                        if ("true".equalsIgnoreCase(s)) return true;
+                        if ("false".equalsIgnoreCase(s)) return false;
+                    }
+                    return def;
+                },
+                def);
     }
 
-    private static boolean writeBoolean(Context context, String key, boolean value) {
-        if (context == null) return false;
-        try {
-            SharedPreferences prefs = GboardPatchesSettings.openPreferences(
-                    context, GboardPatchesSettings.PREF_FILE);
-            if (prefs == null) return false;
-            prefs.edit().putBoolean(key, value).apply();
-            return true;
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
-
-    private static int readInt(Context context, String key, int fallback) {
-        if (context == null) return fallback;
-        try {
-            Object v = GboardPatchesSettings.readRuntimeSetting(context, key, fallback);
-            if (v instanceof Integer i) return i;
-            if (v instanceof Number n) return n.intValue();
-        } catch (Throwable ignored) {
-        }
-        return fallback;
+    private static String readString(Context context, String key, String def) {
+        return GboardPatchesSettings.readRuntimeSetting(
+                context,
+                prefs -> {
+                    Object raw = prefs.getAll().get(key);
+                    return raw instanceof String s ? s : def;
+                },
+                def);
     }
 
     private static boolean writeInt(Context context, String key, int value) {
-        if (context == null) return false;
-        try {
-            SharedPreferences prefs = GboardPatchesSettings.openPreferences(
-                    context, GboardPatchesSettings.PREF_FILE);
-            if (prefs == null) return false;
-            prefs.edit().putInt(key, value).apply();
-            return true;
-        } catch (Throwable ignored) {
-            return false;
-        }
+        SharedPreferences prefs = GboardPatchesSettings.openPreferences(
+                context, GboardPatchesSettings.PREF_FILE);
+        return prefs != null && prefs.edit().putInt(key, value).commit();
     }
 
-    private static String readString(Context context, String key, String fallback) {
-        if (context == null) return fallback;
-        try {
-            Object v = GboardPatchesSettings.readRuntimeSetting(context, key, fallback);
-            if (v instanceof String s) return s;
-        } catch (Throwable ignored) {
-        }
-        return fallback;
+    private static boolean writeBoolean(Context context, String key, boolean value) {
+        SharedPreferences prefs = GboardPatchesSettings.openPreferences(
+                context, GboardPatchesSettings.PREF_FILE);
+        return prefs != null && prefs.edit().putBoolean(key, value).commit();
     }
 
     private static boolean writeString(Context context, String key, String value) {
-        if (context == null) return false;
-        try {
-            SharedPreferences prefs = GboardPatchesSettings.openPreferences(
-                    context, GboardPatchesSettings.PREF_FILE);
-            if (prefs == null) return false;
-            prefs.edit().putString(key, value).apply();
-            return true;
-        } catch (Throwable ignored) {
-            return false;
-        }
+        SharedPreferences prefs = GboardPatchesSettings.openPreferences(
+                context, GboardPatchesSettings.PREF_FILE);
+        return prefs != null && prefs.edit().putString(key, value).commit();
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
     }
 }

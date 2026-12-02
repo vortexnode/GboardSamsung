@@ -25,6 +25,7 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 
 import dev.jason.gboardpatches.extension.R;
+import dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsContract;
 import dev.jason.gboardpatches.extension.settings.GboardSettingsText;
 
 /**
@@ -47,8 +48,8 @@ public final class GboardKeyEffectsStudioView {
     private GboardKeyEffectsStudioView() {
     }
 
-    public static View create(Context context) {
-        return new StudioController(context).root;
+    public static View create(GboardPatchesSettingsContract.FeatureHost host) {
+        return new StudioController(host.getContext()).root;
     }
 
     private static final class StudioController {
