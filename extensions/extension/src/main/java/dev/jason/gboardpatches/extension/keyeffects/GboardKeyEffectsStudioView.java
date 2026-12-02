@@ -113,6 +113,7 @@ public final class GboardKeyEffectsStudioView {
                     updateTabStyles();
                     rebuildEffectGrid();
                     updatePaletteVisibility();
+                    refreshPaletteSelection();
                 });
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                         0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -331,7 +332,11 @@ public final class GboardKeyEffectsStudioView {
                         if (paletteIdx == GboardKeyEffectsSettings.PALETTE_CUSTOM) {
                             showVisualCustomColorPicker();
                         } else {
-                            GboardKeyEffectsSettings.writeEffectPalette(context, paletteIdx);
+                            if (activeTab == TAB_KEY_COLOR) {
+                                GboardKeyEffectsSettings.writeKeyColorPalette(context, paletteIdx);
+                            } else {
+                                GboardKeyEffectsSettings.writeEffectPalette(context, paletteIdx);
+                            }
                             refreshPaletteSelection();
                             rebuildEffectGrid();
                             previewView.triggerDemo();
@@ -348,18 +353,24 @@ public final class GboardKeyEffectsStudioView {
         }
 
         private void refreshPaletteSelection() {
-            int current = GboardKeyEffectsSettings.getEffectPalette(context);
+            boolean forKey = (activeTab == TAB_KEY_COLOR);
+            int current = forKey
+                    ? GboardKeyEffectsSettings.getKeyColorPalette(context)
+                    : GboardKeyEffectsSettings.getEffectPalette(context);
             for (int i = 0; i < paletteTiles.length; i++) {
                 if (paletteTiles[i] != null) {
-                    paletteTiles[i].setSelectedState(i == current);
+                    paletteTiles[i].setSelectedState(i == current, forKey);
                     paletteTiles[i].invalidate();
                 }
             }
         }
 
         private void showVisualCustomColorPicker() {
+            final boolean forKey = (activeTab == TAB_KEY_COLOR);
             final int[] colors = GboardKeyEffectsSettings.parseCustomColors(
-                    GboardKeyEffectsSettings.getCustomColorsRaw(context));
+                    forKey
+                            ? GboardKeyEffectsSettings.getKeyColorCustomColorsRaw(context)
+                            : GboardKeyEffectsSettings.getCustomColorsRaw(context));
             final int[] activeSlot = {0};
             final float[] hsv = new float[3];
             Color.colorToHSV(colors[0], hsv);
@@ -466,9 +477,15 @@ public final class GboardKeyEffectsStudioView {
                     .setView(container)
                     .setNegativeButton(android.R.string.cancel, null)
                     .setPositiveButton(android.R.string.ok, (d, w) -> {
-                        GboardKeyEffectsSettings.writeCustomColors(context, colors);
-                        GboardKeyEffectsSettings.writeEffectPalette(
-                                context, GboardKeyEffectsSettings.PALETTE_CUSTOM);
+                        if (forKey) {
+                            GboardKeyEffectsSettings.writeKeyColorCustomColors(context, colors);
+                            GboardKeyEffectsSettings.writeKeyColorPalette(
+                                    context, GboardKeyEffectsSettings.PALETTE_CUSTOM);
+                        } else {
+                            GboardKeyEffectsSettings.writeCustomColors(context, colors);
+                            GboardKeyEffectsSettings.writeEffectPalette(
+                                    context, GboardKeyEffectsSettings.PALETTE_CUSTOM);
+                        }
                         refreshPaletteSelection();
                         rebuildEffectGrid();
                         previewView.triggerDemo();
@@ -605,16 +622,19 @@ public final class GboardKeyEffectsStudioView {
             int bgMode = GboardKeyEffectsSettings.getEffectMode(ctx);
             int keyColorMode = GboardKeyEffectsSettings.getKeyColorMode(ctx);
             int motionMode = GboardKeyEffectsSettings.getKeyMotionMode(ctx);
-            int palette = GboardKeyEffectsSettings.getEffectPalette(ctx);
+            int bgPalette = GboardKeyEffectsSettings.getEffectPalette(ctx);
+            int keyPalette = GboardKeyEffectsSettings.getKeyColorPalette(ctx);
             float alphaScale = GboardKeyEffectsSettings.getEffectIntensity(ctx) / 100f;
 
             long elapsed = SystemClock.uptimeMillis() - animStartMs;
             float p = Math.min(1f, Math.max(0f, elapsed / 760f));
             boolean animRunning = elapsed < 760L;
 
-            int c1 = GboardKeyEffectsBackgroundDrawable.pickColor(ctx, palette, colorStep);
-            int c2 = GboardKeyEffectsBackgroundDrawable.pickColor(ctx, palette, colorStep + 1);
-            int c3 = GboardKeyEffectsBackgroundDrawable.pickColor(ctx, palette, colorStep + 2);
+            int c1 = GboardKeyEffectsBackgroundDrawable.pickColor(ctx, bgPalette, colorStep, false);
+            int c2 = GboardKeyEffectsBackgroundDrawable.pickColor(ctx, bgPalette, colorStep + 1, false);
+            int c3 = GboardKeyEffectsBackgroundDrawable.pickColor(ctx, bgPalette, colorStep + 2, false);
+            int kc1 = GboardKeyEffectsBackgroundDrawable.pickColor(ctx, keyPalette, colorStep, true);
+            int kc2 = GboardKeyEffectsBackgroundDrawable.pickColor(ctx, keyPalette, colorStep + 1, true);
 
             int panelSave = canvas.save();
             panelClip.reset();
@@ -655,7 +675,7 @@ public final class GboardKeyEffectsStudioView {
                     float kp = Math.min(1f, elapsed / 520f);
                     GboardKeyCapEffectDrawable.drawKeyColorEffect(
                             canvas, paint, clipPath, kr, keyRadius,
-                            keyColorMode, c1, c2, kp, alphaScale,
+                            keyColorMode, kc1, kc2, kp, alphaScale,
                             animStartMs, density);
                 }
 
@@ -779,11 +799,14 @@ public final class GboardKeyEffectsStudioView {
             boolean animActive = (mode != 0) && (cyclePos < 0.72f);
 
             Context ctx = getContext();
-            int palette = GboardKeyEffectsSettings.getEffectPalette(ctx);
+            boolean forKey = (tab == TAB_KEY_COLOR);
+            int palette = forKey
+                    ? GboardKeyEffectsSettings.getKeyColorPalette(ctx)
+                    : GboardKeyEffectsSettings.getEffectPalette(ctx);
             int step = (int) (cycleNum % 8) + phaseIndex;
-            int c1 = GboardKeyEffectsBackgroundDrawable.pickColor(ctx, palette, step);
-            int c2 = GboardKeyEffectsBackgroundDrawable.pickColor(ctx, palette, step + 1);
-            int c3 = GboardKeyEffectsBackgroundDrawable.pickColor(ctx, palette, step + 2);
+            int c1 = GboardKeyEffectsBackgroundDrawable.pickColor(ctx, palette, step, forKey);
+            int c2 = GboardKeyEffectsBackgroundDrawable.pickColor(ctx, palette, step + 1, forKey);
+            int c3 = GboardKeyEffectsBackgroundDrawable.pickColor(ctx, palette, step + 2, forKey);
 
             float kw = Math.min(w, h) * 0.44f;
             float kh = kw * 1.02f;
@@ -903,6 +926,7 @@ public final class GboardKeyEffectsStudioView {
         private final boolean dark;
         private final int paletteIdx;
         private boolean selected;
+        private boolean forKeyColor = false;
         private final float density;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint dashPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -919,8 +943,9 @@ public final class GboardKeyEffectsStudioView {
             dashPaint.setPathEffect(new DashPathEffect(new float[] {4f * density, 3f * density}, 0f));
         }
 
-        void setSelectedState(boolean selected) {
+        void setSelectedState(boolean selected, boolean forKeyColor) {
             this.selected = selected;
+            this.forKeyColor = forKeyColor;
         }
 
         @Override
@@ -955,7 +980,9 @@ public final class GboardKeyEffectsStudioView {
                 paint.setShader(null);
             } else if (paletteIdx == GboardKeyEffectsSettings.PALETTE_CUSTOM) {
                 int[] custom = GboardKeyEffectsSettings.parseCustomColors(
-                        GboardKeyEffectsSettings.getCustomColorsRaw(getContext()));
+                        forKeyColor
+                                ? GboardKeyEffectsSettings.getKeyColorCustomColorsRaw(getContext())
+                                : GboardKeyEffectsSettings.getCustomColorsRaw(getContext()));
                 dashPaint.setColor(dark ? 0xFFD1D5DB : 0xFF6B7280);
                 for (int i = 0; i < 4; i++) {
                     float cx = startX + i * step;

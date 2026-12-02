@@ -138,8 +138,9 @@ public final class GboardKeyEffectsRuntime {
                     GboardKeyCapEffectDrawable capDrawable =
                             ensureKeyCapDrawable(target.view, target.isInnerChild);
                     int step = keyColorStep++;
-                    int c1 = GboardKeyEffectsBackgroundDrawable.pickColor(ims, palette, step);
-                    int c2 = GboardKeyEffectsBackgroundDrawable.pickColor(ims, palette, step + 1);
+                    int keyPalette = GboardKeyEffectsSettings.getKeyColorPalette(ims);
+                    int c1 = GboardKeyEffectsBackgroundDrawable.pickColor(ims, keyPalette, step, true);
+                    int c2 = GboardKeyEffectsBackgroundDrawable.pickColor(ims, keyPalette, step + 1, true);
                     capDrawable.trigger(keyColorMode, c1, c2, intensity);
                 }
             }
@@ -227,62 +228,67 @@ public final class GboardKeyEffectsRuntime {
         try {
             float density = keyView.getResources().getDisplayMetrics().density;
             keyView.animate().cancel();
+            keyView.setRotation(0f);
+            keyView.setTranslationX(0f);
+            keyView.setTranslationY(0f);
+            keyView.setScaleX(1f);
+            keyView.setScaleY(1f);
             keyView.setPivotX(keyView.getWidth() * 0.5f);
             keyView.setPivotY(keyView.getHeight() * 0.5f);
             switch (mode) {
                 case GboardKeyEffectsSettings.KEY_MOTION_TILT: {
-                    float angle = (Math.random() < 0.5) ? -10f : 10f;
+                    float angle = (Math.random() < 0.5) ? -14f : 14f;
                     keyView.setRotation(angle);
-                    keyView.setScaleX(0.95f);
-                    keyView.setScaleY(0.95f);
+                    keyView.setScaleX(0.92f);
+                    keyView.setScaleY(0.92f);
                     keyView.animate()
                             .rotation(0f)
                             .scaleX(1f)
                             .scaleY(1f)
-                            .setDuration(240L)
+                            .setDuration(320L)
                             .setInterpolator(SPRING_OUT)
                             .start();
                     break;
                 }
                 case GboardKeyEffectsSettings.KEY_MOTION_SLIDE: {
-                    float shift = ((Math.random() < 0.5) ? -1f : 1f) * 5.5f * density;
+                    float shift = ((Math.random() < 0.5) ? -1f : 1f) * 7.0f * density;
                     keyView.setTranslationX(shift);
                     keyView.animate()
                             .translationX(0f)
-                            .setDuration(220L)
+                            .setDuration(300L)
                             .setInterpolator(SPRING_OUT)
                             .start();
                     break;
                 }
                 case GboardKeyEffectsSettings.KEY_MOTION_SHRINK:
-                    keyView.setScaleX(0.82f);
-                    keyView.setScaleY(0.82f);
+                    keyView.setScaleX(0.76f);
+                    keyView.setScaleY(0.76f);
                     keyView.animate()
                             .scaleX(1f)
                             .scaleY(1f)
-                            .setDuration(220L)
+                            .setDuration(300L)
                             .setInterpolator(SPRING_OUT)
                             .start();
                     break;
                 case GboardKeyEffectsSettings.KEY_MOTION_GROW:
-                    keyView.setScaleX(1.16f);
-                    keyView.setScaleY(1.16f);
+                    keyView.setScaleX(1.20f);
+                    keyView.setScaleY(1.20f);
                     keyView.animate()
                             .scaleX(1f)
                             .scaleY(1f)
-                            .setDuration(220L)
+                            .setDuration(300L)
                             .setInterpolator(SPRING_OUT)
                             .start();
                     break;
                 case GboardKeyEffectsSettings.KEY_MOTION_BOUNCE:
-                    keyView.setTranslationY(-7.5f * density);
-                    keyView.setScaleX(1.05f);
-                    keyView.setScaleY(1.05f);
+                    keyView.setTranslationY(-10.0f * density);
+                    keyView.setScaleX(1.08f);
+                    keyView.setScaleY(1.08f);
                     keyView.animate()
                             .translationY(0f)
                             .scaleX(1f)
                             .scaleY(1f)
-                            .setDuration(240L)
+                            .setDuration(320L)
                             .setInterpolator(SPRING_OUT)
                             .start();
                     break;

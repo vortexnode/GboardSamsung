@@ -25,6 +25,10 @@ public final class GboardToolbarRoundChipsSettings {
             "pref_toolbar_round_chips_smooth_suggestions";
     public static final boolean DEFAULT_SMOOTH_SUGGESTIONS_ENABLED = true;
 
+    public static final String PREF_KEY_HIDE_SUGGESTION_DIVIDERS =
+            "pref_toolbar_round_chips_hide_suggestion_dividers";
+    public static final boolean DEFAULT_HIDE_SUGGESTION_DIVIDERS = false;
+
     private static final long CACHE_TTL_MS = 1000L;
 
     private static volatile boolean cachedEnabled = DEFAULT_TOOLBAR_ROUND_CHIPS_ENABLED;
@@ -35,6 +39,9 @@ public final class GboardToolbarRoundChipsSettings {
 
     private static volatile boolean cachedSmoothSuggestionsEnabled = DEFAULT_SMOOTH_SUGGESTIONS_ENABLED;
     private static volatile long cachedSmoothSuggestionsTimestampMs = -1L;
+
+    private static volatile boolean cachedHideSuggestionDividers = DEFAULT_HIDE_SUGGESTION_DIVIDERS;
+    private static volatile long cachedHideSuggestionDividersTimestampMs = -1L;
 
     private GboardToolbarRoundChipsSettings() {}
 
@@ -135,6 +142,8 @@ public final class GboardToolbarRoundChipsSettings {
         cachedMenuGridEnabled = DEFAULT_MENU_GRID_CHIP_ENABLED;
         cachedSmoothSuggestionsTimestampMs = -1L;
         cachedSmoothSuggestionsEnabled = DEFAULT_SMOOTH_SUGGESTIONS_ENABLED;
+        cachedHideSuggestionDividersTimestampMs = -1L;
+        cachedHideSuggestionDividers = DEFAULT_HIDE_SUGGESTION_DIVIDERS;
     }
 
     public static boolean isSmoothSuggestionsEnabled(Context context) {
@@ -174,6 +183,50 @@ public final class GboardToolbarRoundChipsSettings {
             if (saved) {
                 cachedSmoothSuggestionsEnabled = enabled;
                 cachedSmoothSuggestionsTimestampMs = currentTimeMs();
+            }
+            return saved;
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
+    }
+
+    public static boolean isHideSuggestionDividersEnabled(Context context) {
+        long now = currentTimeMs();
+        long cachedAt = cachedHideSuggestionDividersTimestampMs;
+        if (cachedAt >= 0L && (now - cachedAt) < CACHE_TTL_MS) {
+            return cachedHideSuggestionDividers;
+        }
+        boolean value = readHideSuggestionDividersEnabled(context);
+        cachedHideSuggestionDividers = value;
+        cachedHideSuggestionDividersTimestampMs = now;
+        return value;
+    }
+
+    public static boolean readHideSuggestionDividersEnabled(Context context) {
+        return GboardPatchesSettings.readRuntimeSetting(
+                context,
+                GboardToolbarRoundChipsSettings::readHideSuggestionDividersEnabled,
+                DEFAULT_HIDE_SUGGESTION_DIVIDERS);
+    }
+
+    public static boolean readHideSuggestionDividersEnabled(SharedPreferences preferences) {
+        return readBoolean(
+                preferences,
+                PREF_KEY_HIDE_SUGGESTION_DIVIDERS,
+                DEFAULT_HIDE_SUGGESTION_DIVIDERS);
+    }
+
+    public static boolean writeHideSuggestionDividersEnabled(Context context, boolean enabled) {
+        if (context == null) return false;
+        SharedPreferences preferences = GboardPatchesSettings.preferencesOrNull(context);
+        if (preferences == null) return false;
+        try {
+            boolean saved = preferences.edit()
+                    .putBoolean(PREF_KEY_HIDE_SUGGESTION_DIVIDERS, enabled)
+                    .commit();
+            if (saved) {
+                cachedHideSuggestionDividers = enabled;
+                cachedHideSuggestionDividersTimestampMs = currentTimeMs();
             }
             return saved;
         } catch (RuntimeException unavailable) {

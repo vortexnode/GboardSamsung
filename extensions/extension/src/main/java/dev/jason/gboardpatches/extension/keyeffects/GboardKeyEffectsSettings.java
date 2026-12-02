@@ -25,6 +25,8 @@ public final class GboardKeyEffectsSettings {
     public static final String PREF_KEY_MOTION_MODE = "pref_key_effects_key_motion_mode";
     public static final String PREF_EFFECT_PALETTE = "pref_key_effects_palette";
     public static final String PREF_CUSTOM_COLORS = "pref_key_effects_custom_colors";
+    public static final String PREF_KEY_COLOR_PALETTE = "pref_key_effects_key_color_palette";
+    public static final String PREF_KEY_COLOR_CUSTOM_COLORS = "pref_key_effects_key_color_custom_colors";
     public static final String PREF_EFFECT_INTENSITY = "pref_key_effects_intensity";
 
     // Standalone Custom Key Sounds
@@ -184,6 +186,46 @@ public final class GboardKeyEffectsSettings {
             sb.append(String.format(Locale.US, "#%06X", colors[i] & 0x00FFFFFF));
         }
         return writeCustomColorsRaw(context, sb.toString());
+    }
+
+    public static int getKeyColorPalette(Context context) {
+        return clamp(readInt(context, PREF_KEY_COLOR_PALETTE, getEffectPalette(context)),
+                PALETTE_RAINBOW, PALETTE_CUSTOM);
+    }
+
+    public static boolean writeKeyColorPalette(Context context, int palette) {
+        return writeInt(context, PREF_KEY_COLOR_PALETTE,
+                clamp(palette, PALETTE_RAINBOW, PALETTE_CUSTOM));
+    }
+
+    public static String getKeyColorCustomColorsRaw(Context context) {
+        String raw = readString(context, PREF_KEY_COLOR_CUSTOM_COLORS, "");
+        if (raw == null || raw.trim().isEmpty()) {
+            return getCustomColorsRaw(context);
+        }
+        return raw.trim();
+    }
+
+    public static boolean writeKeyColorCustomColors(Context context, int[] colors) {
+        if (colors == null || colors.length < 4) {
+            return false;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 4; i++) {
+            if (i > 0) sb.append(',');
+            sb.append(String.format(Locale.US, "#%06X", colors[i] & 0x00FFFFFF));
+        }
+        return writeString(context, PREF_KEY_COLOR_CUSTOM_COLORS, sb.toString());
+    }
+
+    public static int[] resolveKeyColorPaletteColors(Context context, int palette) {
+        if (palette == PALETTE_CUSTOM) {
+            return parseCustomColors(getKeyColorCustomColorsRaw(context));
+        }
+        if (palette >= 0 && palette < PRESET_PALETTES.length) {
+            return PRESET_PALETTES[palette];
+        }
+        return PRESET_PALETTES[0];
     }
 
     public static int[] resolvePaletteColors(Context context, int palette) {

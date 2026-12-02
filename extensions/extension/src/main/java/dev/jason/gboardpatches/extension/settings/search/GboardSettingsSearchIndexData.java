@@ -200,6 +200,7 @@ final class GboardSettingsSearchIndexData {
             {31, R.string.gboard_patches_frosted_glass_faq_not_working_title, 0, 0},
             {31, R.string.gboard_patches_frosted_glass_faq_flickering_title, 0, 0},
             {32, R.string.gboard_patches_smooth_suggestions_title, R.string.gboard_patches_smooth_suggestions_summary, 1},
+            {32, R.string.gboard_patches_hide_suggestion_dividers_title, R.string.gboard_patches_hide_suggestion_dividers_summary, 0},
             {33, R.string.gboard_patches_key_effects_title, R.string.gboard_patches_key_effects_summary, 1},
             {33, R.string.gboard_patches_key_effects_enable_title, R.string.gboard_patches_key_effects_enable_summary, 0},
             {33, R.string.gboard_patches_key_effects_intensity_title, 0, 0},

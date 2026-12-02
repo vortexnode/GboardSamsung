@@ -345,11 +345,17 @@ public final class GboardKeyEffectsBackgroundDrawable extends Drawable {
     }
 
     public static int pickColor(Context context, int palette, int step) {
+        return pickColor(context, palette, step, false);
+    }
+
+    public static int pickColor(Context context, int palette, int step, boolean forKeyColor) {
         if (palette == GboardKeyEffectsSettings.PALETTE_RAINBOW) {
             float hue = (step * 43f) % 360f;
             return Color.HSVToColor(new float[] {hue, 0.62f, 1.0f});
         }
-        int[] stops = GboardKeyEffectsSettings.resolvePaletteColors(context, palette);
+        int[] stops = forKeyColor
+                ? GboardKeyEffectsSettings.resolveKeyColorPaletteColors(context, palette)
+                : GboardKeyEffectsSettings.resolvePaletteColors(context, palette);
         return stops[Math.abs(step) % stops.length];
     }
 
