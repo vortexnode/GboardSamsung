@@ -2,17 +2,21 @@ package dev.jason.gboardpatches.extension.keyeffects;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.graphics.Color;
+
+import java.util.Locale;
+import java.util.Map;
 
 import dev.jason.gboardpatches.extension.settings.GboardPatchesSettings;
 
 /**
  * Persistent settings for Keys Cafe-style 3-layer Key Press Effects
- * (Keyboard effect + Key color + Key motion + 4-color palettes + custom 4 colors)
- * and Standalone Custom Key Sounds (master toggle, volume slider, imported .zip pack).
+ * (Master toggle + Keyboard effect + Key color + Key motion + 4-color palettes + custom 4 colors)
+ * and Standalone Custom Key Sounds (master toggle with auto-mute of stock Gboard sound,
+ * volume slider, imported .zip pack).
  */
 public final class GboardKeyEffectsSettings {
-    // Visual effects (3 independent layers, matching Keys Cafe)
+    // Visual effects master toggle + 3 independent layers
+    public static final String PREF_EFFECTS_MASTER_ENABLED = "pref_key_effects_master_enabled";
     public static final String PREF_EFFECT_MODE = "pref_key_effects_mode";
     public static final String PREF_KEY_COLOR_MODE = "pref_key_effects_key_color_mode";
     public static final String PREF_KEY_MOTION_MODE = "pref_key_effects_key_motion_mode";
@@ -59,18 +63,21 @@ public final class GboardKeyEffectsSettings {
     public static final int PALETTE_EMERALD_ICE = 8;
     public static final int PALETTE_CUSTOM = 9;
 
-    public static final int DEFAULT_EFFECT_MODE = EFFECT_OFF;
-    public static final int DEFAULT_KEY_COLOR_MODE = KEY_COLOR_OFF;
-    public static final int DEFAULT_KEY_MOTION_MODE = KEY_MOTION_OFF;
+    // Default to Keys Cafe's signature combo (Watercolor + Solid key color + Shrink + Rainbow)
+    // so enabling the Master Switch immediately produces the iconic Keys Cafe look!
+    public static final boolean DEFAULT_EFFECTS_MASTER_ENABLED = false;
+    public static final int DEFAULT_EFFECT_MODE = EFFECT_WATERCOLOR;
+    public static final int DEFAULT_KEY_COLOR_MODE = KEY_COLOR_SOLID;
+    public static final int DEFAULT_KEY_MOTION_MODE = KEY_MOTION_SHRINK;
     public static final int DEFAULT_EFFECT_PALETTE = PALETTE_RAINBOW;
-    public static final int DEFAULT_EFFECT_INTENSITY = 80;
+    public static final int DEFAULT_EFFECT_INTENSITY = 85;
     public static final String DEFAULT_CUSTOM_COLORS = "#FF5252,#FFB74D,#40C4FF,#E040FB";
 
     public static final boolean DEFAULT_CUSTOM_SOUND_ENABLED = false;
     public static final int DEFAULT_CUSTOM_SOUND_VOLUME = 75;
 
-    private static final int[][] PRESET_PALETTES = {
-            // 0: Rainbow (handled dynamically via HSV, fallback 4 vivid colors)
+    static final int[][] PRESET_PALETTES = {
+            // 0: Rainbow (vivid HSV cycling, 4 preview stops)
             {0xFFFF5252, 0xFFFFD740, 0xFF69F0AE, 0xFF40C4FF},
             // 1: Mint & Sky
             {0xFF7BC8F6, 0xFF8BE0E0, 0xFFA2E6C1, 0xFFCDECA8},
@@ -91,6 +98,14 @@ public final class GboardKeyEffectsSettings {
     };
 
     private GboardKeyEffectsSettings() {
+    }
+
+    public static boolean isEffectsMasterEnabled(Context context) {
+        return readBoolean(context, PREF_EFFECTS_MASTER_ENABLED, DEFAULT_EFFECTS_MASTER_ENABLED);
+    }
+
+    public static boolean writeEffectsMasterEnabled(Context context, boolean enabled) {
+        return writeBoolean(context, PREF_EFFECTS_MASTER_ENABLED, enabled);
     }
 
     public static int getEffectMode(Context context) {
@@ -150,6 +165,18 @@ public final class GboardKeyEffectsSettings {
         return writeString(context, PREF_CUSTOM_COLORS, csv.trim());
     }
 
+    public static boolean writeCustomColors(Context context, int[] colors) {
+        if (colors == null || colors.length < 4) {
+            return false;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 4; i++) {
+            if (i > 0) sb.append(',');
+            sb.append(String.format(Locale.US, "#%06X", colors[i] & 0x00FFFFFF));
+        }
+        return writeCustomColorsRaw(context, sb.toString());
+    }
+
     public static int[] resolvePaletteColors(Context context, int palette) {
         if (palette == PALETTE_CUSTOM) {
             return parseCustomColors(getCustomColorsRaw(context));
@@ -172,11 +199,15 @@ public final class GboardKeyEffectsSettings {
             if (i < parts.length) {
                 String token = parts[i].trim();
                 if (!token.isEmpty()) {
-                    if (!token.startsWith("#")) {
-                        token = "#" + token;
+                    if (token.startsWith("#")) {
+                        token = token.substring(1);
                     }
                     try {
-                        out[i] = Color.parseColor(token);
+                        if (token.length() == 6) {
+                            out[i] = 0xFF000000 | Integer.parseInt(token, 16);
+                        } else if (token.length() == 8) {
+                            out[i] = (int) Long.parseLong(token, 16);
+                        }
                     } catch (Throwable ignored) {
                     }
                 }
@@ -190,9 +221,9 @@ public final class GboardKeyEffectsSettings {
     }
 
     /**
-     * Enables/disables custom key sounds and automatically toggles Gboard's stock
-     * "sound_on_keypress" off when custom sounds are enabled (preventing double clicks),
-     * restoring the user's previous stock preference when turned back off.
+     * Enables/disables custom key sounds and automatically mutes Gboard's stock keypress sound
+     * (in both Device-Protected and Credential-Encrypted stock preferences, covering
+     * "enable_sound_on_keypress" and "sound_on_keypress") so stock and custom sounds never double.
      */
     public static boolean writeCustomSoundEnabled(Context context, boolean enabled) {
         boolean ok = writeBoolean(context, PREF_CUSTOM_SOUND_ENABLED, enabled);
@@ -209,19 +240,45 @@ public final class GboardKeyEffectsSettings {
             if (pkg == null || pkg.isEmpty()) {
                 return;
             }
-            SharedPreferences stock = GboardPatchesSettings.openPreferences(
-                    context, pkg + "_preferences");
+            String prefsName = pkg + "_preferences";
+            SharedPreferences stock = GboardPatchesSettings.openPreferences(context, prefsName);
             if (stock == null) {
                 return;
             }
             if (customEnabled) {
-                boolean wasStockOn = stock.getBoolean("sound_on_keypress", false);
-                writeBoolean(context, PREF_SAVED_STOCK_SOUND, wasStockOn);
-                stock.edit().putBoolean("sound_on_keypress", false).commit();
+                boolean wasOn = false;
+                SharedPreferences.Editor ed = stock.edit();
+                for (Map.Entry<String, ?> entry : stock.getAll().entrySet()) {
+                    String k = entry.getKey();
+                    if (k == null || !(entry.getValue() instanceof Boolean b)) {
+                        continue;
+                    }
+                    String low = k.toLowerCase(Locale.ROOT);
+                    if (low.contains("sound") && (low.contains("keypress") || low.contains("key_press"))) {
+                        if (b) wasOn = true;
+                        ed.putBoolean(k, false);
+                    }
+                }
+                ed.putBoolean("enable_sound_on_keypress", false);
+                ed.putBoolean("sound_on_keypress", false);
+                ed.commit();
+                writeBoolean(context, PREF_SAVED_STOCK_SOUND, wasOn);
             } else {
                 boolean restore = readBoolean(context, PREF_SAVED_STOCK_SOUND, false);
                 if (restore) {
-                    stock.edit().putBoolean("sound_on_keypress", true).commit();
+                    SharedPreferences.Editor ed = stock.edit();
+                    for (Map.Entry<String, ?> entry : stock.getAll().entrySet()) {
+                        String k = entry.getKey();
+                        if (k == null || !(entry.getValue() instanceof Boolean)) {
+                            continue;
+                        }
+                        String low = k.toLowerCase(Locale.ROOT);
+                        if (low.contains("sound") && (low.contains("keypress") || low.contains("key_press"))) {
+                            ed.putBoolean(k, true);
+                        }
+                    }
+                    ed.putBoolean("enable_sound_on_keypress", true);
+                    ed.commit();
                 }
             }
         } catch (Throwable ignored) {
