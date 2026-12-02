@@ -8,821 +8,1022 @@ import android.graphics.Color;
 import android.graphics.DashPathEffect;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.RadialGradient;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.SweepGradient;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Handler;
-import android.os.Looper;
+import android.os.SystemClock;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.OvershootInterpolator;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
 import dev.jason.gboardpatches.extension.R;
-import dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsContract;
 import dev.jason.gboardpatches.extension.settings.GboardSettingsText;
 
 /**
- * Full Keys Cafe-style visual studio embedded inside Key Press Effects settings:
- * - Live interactive 4-key mini-keyboard preview (tappable + gentle auto-demo)
- * - 3 pill tabs (Keyboard / Key color / Key motion)
- * - 3-column grid of custom-drawn visual effect tiles with purple One UI selection badge
- * - 2-column grid of 4-overlapping-circle color palettes + visual HSV 4-color picker dialog
+ * Full Keys Cafe-style visual Effects Studio embedded inside the Key Press Effects screen:
+ * 1. Live interactive 4-key mini-keyboard preview (A S D F) with true Keys Cafe Z-order:
+ *    Keyboard effect UNDER keys, Key Color ON keycap UNDER letter, Key Motion on keycap.
+ * 2. 3 pill tabs: Keyboard | Key color | Key motion.
+ * 3. 3-column grid of LIVE-ANIMATED visual effect preview tiles with purple One UI selection ring.
+ * 4. 2-column grid of 4-overlapping-circle color palettes (hidden on Key motion tab!).
+ * 5. Visual HSV 4-Color Picker dialog (4 clickable circles + Hue/Saturation/Brightness sliders).
  */
-final class GboardKeyEffectsStudioView {
-    private static final int ACCENT_PURPLE = 0xFF9C7CF4;
-    private static final OvershootInterpolator SPRING_OUT = new OvershootInterpolator(2.2f);
-    private static int activeTab = 0; // 0 = Keyboard, 1 = Key color, 2 = Key motion
+public final class GboardKeyEffectsStudioView {
+    private static final int TAB_KEYBOARD = 0;
+    private static final int TAB_KEY_COLOR = 1;
+    private static final int TAB_MOTION = 2;
+
+    private static final int ACCENT_PURPLE = 0xFF9C72E8;
+    private static final int ACCENT_PURPLE_PILL = 0xFF5A458C;
 
     private GboardKeyEffectsStudioView() {
     }
 
-    static View create(GboardPatchesSettingsContract.FeatureHost host) {
-        Context ctx = host.getContext();
-        boolean night = isNightMode(ctx);
-        float d = ctx.getResources().getDisplayMetrics().density;
+    public static View create(Context context) {
+        return new StudioController(context).root;
+    }
 
-        LinearLayout root = new LinearLayout(ctx);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(ctx, 12), dp(ctx, 8), dp(ctx, 12), dp(ctx, 12));
+    private static final class StudioController {
+        final Context context;
+        final boolean dark;
+        final float density;
+        final LinearLayout root;
+        final LivePreviewView previewView;
+        final TextView[] tabButtons = new TextView[3];
+        final LinearLayout effectGridContainer;
+        final TextView paletteHeader;
+        final LinearLayout paletteGridContainer;
+        final PaletteTileView[] paletteTiles = new PaletteTileView[10];
 
-        // --- 1. Live Interactive Mini-Keyboard Preview ---
-        FrameLayout previewFrame = new FrameLayout(ctx);
-        GradientDrawable previewBg = new GradientDrawable();
-        previewBg.setColor(night ? 0xFF14161B : 0xFFE6EAF0);
-        previewBg.setCornerRadius(dp(ctx, 20));
-        previewBg.setStroke(dp(ctx, 1), night ? 0x22FFFFFF : 0x18000000);
-        previewFrame.setBackground(previewBg);
-        previewFrame.setClipToOutline(true);
+        int activeTab = TAB_KEYBOARD;
 
-        LinearLayout keysRow = new LinearLayout(ctx);
-        keysRow.setOrientation(LinearLayout.HORIZONTAL);
-        keysRow.setGravity(Gravity.CENTER);
-        keysRow.setPadding(dp(ctx, 14), dp(ctx, 22), dp(ctx, 14), dp(ctx, 22));
+        StudioController(Context context) {
+            this.context = context;
+            int night = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+            this.dark = night == Configuration.UI_MODE_NIGHT_YES;
+            this.density = context.getResources().getDisplayMetrics().density;
 
-        GboardKeyEffectsOverlayView previewOverlay = new GboardKeyEffectsOverlayView(ctx);
-        String[] sampleKeys = new String[] {"A", "S", "D", "F"};
-        TextView[] keyViews = new TextView[sampleKeys.length];
+            root = new LinearLayout(context);
+            root.setOrientation(LinearLayout.VERTICAL);
+            root.setLayoutParams(new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+            int padH = dp(4);
+            root.setPadding(padH, dp(4), padH, dp(8));
 
-        for (int i = 0; i < sampleKeys.length; i++) {
-            final int idx = i;
-            TextView kv = new TextView(ctx);
-            kv.setText(sampleKeys[i]);
-            kv.setGravity(Gravity.CENTER);
-            kv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
-            kv.setTypeface(Typeface.DEFAULT_BOLD);
-            kv.setTextColor(night ? 0xFFF1F3F4 : 0xFF1F2229);
-            GradientDrawable kBg = new GradientDrawable();
-            kBg.setColor(night ? 0xFF2B2F3A : 0xFFFFFFFF);
-            kBg.setCornerRadius(dp(ctx, 9));
-            kv.setBackground(kBg);
-            LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(0, dp(ctx, 48), 1f);
-            klp.setMargins(dp(ctx, 5), 0, dp(ctx, 5), 0);
-            kv.setOnClickListener(v -> triggerPreviewTap(ctx, previewFrame, previewOverlay, kv));
-            keysRow.addView(kv, klp);
-            keyViews[i] = kv;
+            // 1. Live interactive mini-keyboard preview (A S D F)
+            previewView = new LivePreviewView(context, dark);
+            LinearLayout.LayoutParams previewLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(104));
+            previewLp.bottomMargin = dp(14);
+            root.addView(previewView, previewLp);
+
+            // 2. Pill tabs row: Keyboard | Key color | Key motion
+            LinearLayout tabRow = new LinearLayout(context);
+            tabRow.setOrientation(LinearLayout.HORIZONTAL);
+            tabRow.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams tabRowLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tabRowLp.bottomMargin = dp(14);
+
+            int[] tabTitles = {
+                    R.string.gboard_patches_key_effects_tab_keyboard,
+                    R.string.gboard_patches_key_effects_tab_keycolor,
+                    R.string.gboard_patches_key_effects_tab_motion
+            };
+            for (int i = 0; i < 3; i++) {
+                final int tabIndex = i;
+                TextView tab = new TextView(context);
+                tab.setText(GboardSettingsText.get(context, tabTitles[i]));
+                tab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+                tab.setTypeface(Typeface.DEFAULT_BOLD);
+                tab.setGravity(Gravity.CENTER);
+                tab.setPadding(dp(12), dp(8), dp(12), dp(8));
+                tab.setOnClickListener(v -> {
+                    activeTab = tabIndex;
+                    updateTabStyles();
+                    rebuildEffectGrid();
+                    updatePaletteVisibility();
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                if (i > 0) lp.leftMargin = dp(6);
+                tabRow.addView(tab, lp);
+                tabButtons[i] = tab;
+            }
+            root.addView(tabRow, tabRowLp);
+
+            // 3. 3-column live-animated effect tiles container
+            effectGridContainer = new LinearLayout(context);
+            effectGridContainer.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams gridLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            gridLp.bottomMargin = dp(16);
+            root.addView(effectGridContainer, gridLp);
+
+            // 4. Color palette header + 2-column 4-circle palette grid (hidden on Key motion tab)
+            paletteHeader = new TextView(context);
+            paletteHeader.setText(GboardSettingsText.get(
+                    context, R.string.gboard_patches_key_effects_palette_title));
+            paletteHeader.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+            paletteHeader.setTypeface(Typeface.DEFAULT_BOLD);
+            paletteHeader.setTextColor(dark ? 0xFFE5E7EB : 0xFF1F2937);
+            LinearLayout.LayoutParams phLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            phLp.bottomMargin = dp(10);
+            phLp.leftMargin = dp(4);
+            root.addView(paletteHeader, phLp);
+
+            paletteGridContainer = new LinearLayout(context);
+            paletteGridContainer.setOrientation(LinearLayout.VERTICAL);
+            buildPaletteGrid();
+            root.addView(paletteGridContainer);
+
+            updateTabStyles();
+            rebuildEffectGrid();
+            updatePaletteVisibility();
         }
 
-        previewFrame.addView(keysRow, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        previewFrame.addView(previewOverlay, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        private void updatePaletteVisibility() {
+            int vis = (activeTab == TAB_MOTION) ? View.GONE : View.VISIBLE;
+            paletteHeader.setVisibility(vis);
+            paletteGridContainer.setVisibility(vis);
+        }
 
-        // Gentle auto-demo loop while preview is attached to window
-        Handler handler = new Handler(Looper.getMainLooper());
-        final int[] demoIdx = new int[] {0};
-        Runnable demoTick = new Runnable() {
+        private void updateTabStyles() {
+            for (int i = 0; i < 3; i++) {
+                boolean selected = (i == activeTab);
+                GradientDrawable bg = new GradientDrawable();
+                bg.setCornerRadius(dp(18));
+                if (selected) {
+                    bg.setColor(dark ? ACCENT_PURPLE_PILL : 0xFFEDE4FF);
+                    tabButtons[i].setTextColor(dark ? 0xFFFFFFFF : 0xFF4C2E91);
+                } else {
+                    bg.setColor(Color.TRANSPARENT);
+                    tabButtons[i].setTextColor(dark ? 0xFF9CA3AF : 0xFF6B7280);
+                }
+                tabButtons[i].setBackground(bg);
+            }
+        }
+
+        private void rebuildEffectGrid() {
+            effectGridContainer.removeAllViews();
+            final int[] modes;
+            final int[] labels;
+            final int currentSelected;
+
+            if (activeTab == TAB_KEYBOARD) {
+                modes = new int[] {
+                        GboardKeyEffectsSettings.EFFECT_OFF,
+                        GboardKeyEffectsSettings.EFFECT_SPLASH,
+                        GboardKeyEffectsSettings.EFFECT_BUBBLES,
+                        GboardKeyEffectsSettings.EFFECT_WATERCOLOR,
+                        GboardKeyEffectsSettings.EFFECT_SOFT_HALO,
+                        GboardKeyEffectsSettings.EFFECT_WATERCOLOR_WAVE,
+                        GboardKeyEffectsSettings.EFFECT_COLOR_WAVE,
+                        GboardKeyEffectsSettings.EFFECT_COLOR_SWEEP,
+                        GboardKeyEffectsSettings.EFFECT_BLOSSOM
+                };
+                labels = new int[] {
+                        R.string.gboard_patches_key_effects_mode_off,
+                        R.string.gboard_patches_key_effects_mode_splash,
+                        R.string.gboard_patches_key_effects_mode_bubbles,
+                        R.string.gboard_patches_key_effects_mode_watercolor,
+                        R.string.gboard_patches_key_effects_mode_soft_halo,
+                        R.string.gboard_patches_key_effects_mode_watercolor_wave,
+                        R.string.gboard_patches_key_effects_mode_color_wave,
+                        R.string.gboard_patches_key_effects_mode_color_sweep,
+                        R.string.gboard_patches_key_effects_mode_blossom
+                };
+                currentSelected = GboardKeyEffectsSettings.getEffectMode(context);
+            } else if (activeTab == TAB_KEY_COLOR) {
+                modes = new int[] {
+                        GboardKeyEffectsSettings.KEY_COLOR_OFF,
+                        GboardKeyEffectsSettings.KEY_COLOR_PAW,
+                        GboardKeyEffectsSettings.KEY_COLOR_SOLID,
+                        GboardKeyEffectsSettings.KEY_COLOR_WATERCOLOR,
+                        GboardKeyEffectsSettings.KEY_COLOR_INK_DROP,
+                        GboardKeyEffectsSettings.KEY_COLOR_GRADIENT,
+                        GboardKeyEffectsSettings.KEY_COLOR_BORDER
+                };
+                labels = new int[] {
+                        R.string.gboard_patches_key_effects_mode_off,
+                        R.string.gboard_patches_key_effects_keycolor_paw,
+                        R.string.gboard_patches_key_effects_keycolor_solid,
+                        R.string.gboard_patches_key_effects_keycolor_watercolor,
+                        R.string.gboard_patches_key_effects_keycolor_ink_drop,
+                        R.string.gboard_patches_key_effects_keycolor_gradient,
+                        R.string.gboard_patches_key_effects_keycolor_border
+                };
+                currentSelected = GboardKeyEffectsSettings.getKeyColorMode(context);
+            } else {
+                modes = new int[] {
+                        GboardKeyEffectsSettings.KEY_MOTION_OFF,
+                        GboardKeyEffectsSettings.KEY_MOTION_TILT,
+                        GboardKeyEffectsSettings.KEY_MOTION_SLIDE,
+                        GboardKeyEffectsSettings.KEY_MOTION_SHRINK,
+                        GboardKeyEffectsSettings.KEY_MOTION_GROW,
+                        GboardKeyEffectsSettings.KEY_MOTION_BOUNCE
+                };
+                labels = new int[] {
+                        R.string.gboard_patches_key_effects_mode_off,
+                        R.string.gboard_patches_key_effects_motion_tilt,
+                        R.string.gboard_patches_key_effects_motion_slide,
+                        R.string.gboard_patches_key_effects_motion_shrink,
+                        R.string.gboard_patches_key_effects_motion_grow,
+                        R.string.gboard_patches_key_effects_motion_bounce
+                };
+                currentSelected = GboardKeyEffectsSettings.getKeyMotionMode(context);
+            }
+
+            int cols = 3;
+            int rows = (modes.length + cols - 1) / cols;
+            for (int r = 0; r < rows; r++) {
+                LinearLayout row = new LinearLayout(context);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (r > 0) rLp.topMargin = dp(10);
+
+                for (int c = 0; c < cols; c++) {
+                    int idx = r * cols + c;
+                    if (idx < modes.length) {
+                        final int modeVal = modes[idx];
+                        boolean selected = (modeVal == currentSelected);
+                        LinearLayout cell = new LinearLayout(context);
+                        cell.setOrientation(LinearLayout.VERTICAL);
+                        cell.setGravity(Gravity.CENTER_HORIZONTAL);
+
+                        EffectTileView tile = new EffectTileView(
+                                context, dark, activeTab, modeVal, selected, idx);
+                        LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT, dp(82));
+                        cell.addView(tile, tileLp);
+
+                        TextView caption = new TextView(context);
+                        caption.setText(GboardSettingsText.get(context, labels[idx]));
+                        caption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+                        caption.setGravity(Gravity.CENTER);
+                        caption.setMaxLines(2);
+                        caption.setTextColor(selected
+                                ? (dark ? 0xFFC4B5FD : 0xFF6D28D9)
+                                : (dark ? 0xFFB0B7C3 : 0xFF4B5563));
+                        LinearLayout.LayoutParams capLp = new LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        capLp.topMargin = dp(4);
+                        cell.addView(caption, capLp);
+
+                        cell.setOnClickListener(v -> {
+                            if (activeTab == TAB_KEYBOARD) {
+                                GboardKeyEffectsSettings.writeEffectMode(context, modeVal);
+                            } else if (activeTab == TAB_KEY_COLOR) {
+                                GboardKeyEffectsSettings.writeKeyColorMode(context, modeVal);
+                            } else {
+                                GboardKeyEffectsSettings.writeKeyMotionMode(context, modeVal);
+                            }
+                            if (modeVal != 0 && !GboardKeyEffectsSettings.isEffectsMasterEnabled(context)) {
+                                GboardKeyEffectsSettings.writeEffectsMasterEnabled(context, true);
+                            }
+                            rebuildEffectGrid();
+                            previewView.triggerDemo();
+                        });
+
+                        LinearLayout.LayoutParams cellLp = new LinearLayout.LayoutParams(
+                                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                        if (c > 0) cellLp.leftMargin = dp(8);
+                        row.addView(cell, cellLp);
+                    } else {
+                        View spacer = new View(context);
+                        LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(
+                                0, dp(82), 1f);
+                        if (c > 0) spLp.leftMargin = dp(8);
+                        row.addView(spacer, spLp);
+                    }
+                }
+                effectGridContainer.addView(row, rLp);
+            }
+        }
+
+        private void buildPaletteGrid() {
+            paletteGridContainer.removeAllViews();
+            int currentPalette = GboardKeyEffectsSettings.getEffectPalette(context);
+            for (int r = 0; r < 5; r++) {
+                LinearLayout row = new LinearLayout(context);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (r > 0) rLp.topMargin = dp(8);
+
+                for (int c = 0; c < 2; c++) {
+                    final int paletteIdx = r * 2 + c;
+                    PaletteTileView tile = new PaletteTileView(
+                            context, dark, paletteIdx, paletteIdx == currentPalette);
+                    tile.setOnClickListener(v -> {
+                        if (paletteIdx == GboardKeyEffectsSettings.PALETTE_CUSTOM) {
+                            showVisualCustomColorPicker();
+                        } else {
+                            GboardKeyEffectsSettings.writeEffectPalette(context, paletteIdx);
+                            refreshPaletteSelection();
+                            rebuildEffectGrid();
+                            previewView.triggerDemo();
+                        }
+                    });
+                    paletteTiles[paletteIdx] = tile;
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                            0, dp(48), 1f);
+                    if (c > 0) lp.leftMargin = dp(8);
+                    row.addView(tile, lp);
+                }
+                paletteGridContainer.addView(row, rLp);
+            }
+        }
+
+        private void refreshPaletteSelection() {
+            int current = GboardKeyEffectsSettings.getEffectPalette(context);
+            for (int i = 0; i < paletteTiles.length; i++) {
+                if (paletteTiles[i] != null) {
+                    paletteTiles[i].setSelectedState(i == current);
+                    paletteTiles[i].invalidate();
+                }
+            }
+        }
+
+        private void showVisualCustomColorPicker() {
+            final int[] colors = GboardKeyEffectsSettings.parseCustomColors(
+                    GboardKeyEffectsSettings.getCustomColorsRaw(context));
+            final int[] activeSlot = {0};
+            final float[] hsv = new float[3];
+            Color.colorToHSV(colors[0], hsv);
+
+            LinearLayout container = new LinearLayout(context);
+            container.setOrientation(LinearLayout.VERTICAL);
+            container.setPadding(dp(20), dp(16), dp(20), dp(12));
+
+            // 4 clickable color circles at the top
+            LinearLayout circlesRow = new LinearLayout(context);
+            circlesRow.setOrientation(LinearLayout.HORIZONTAL);
+            circlesRow.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams crLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            crLp.bottomMargin = dp(18);
+
+            final ColorSlotView[] slotViews = new ColorSlotView[4];
+            final SeekBar hueBar = new SeekBar(context);
+            final SeekBar satBar = new SeekBar(context);
+            final SeekBar valBar = new SeekBar(context);
+            final boolean[] updating = {false};
+
+            Runnable syncSliders = () -> {
+                updating[0] = true;
+                Color.colorToHSV(colors[activeSlot[0]], hsv);
+                hueBar.setProgress(Math.round(hsv[0]));
+                satBar.setProgress(Math.round(hsv[1] * 100f));
+                valBar.setProgress(Math.round(hsv[2] * 100f));
+                for (int i = 0; i < 4; i++) {
+                    slotViews[i].setColorAndSelected(colors[i], i == activeSlot[0]);
+                }
+                updating[0] = false;
+            };
+
+            for (int i = 0; i < 4; i++) {
+                final int idx = i;
+                ColorSlotView slot = new ColorSlotView(context, colors[i], i == 0);
+                slot.setOnClickListener(v -> {
+                    activeSlot[0] = idx;
+                    syncSliders.run();
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(48), dp(48));
+                if (i > 0) lp.leftMargin = dp(12);
+                circlesRow.addView(slot, lp);
+                slotViews[i] = slot;
+            }
+            container.addView(circlesRow, crLp);
+
+            // Rainbow Hue strip visual
+            View rainbowStrip = new View(context) {
+                private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+                private final RectF rf = new RectF();
+                @Override
+                protected void onDraw(Canvas canvas) {
+                    int[] rainbow = {0xFFFF0000, 0xFFFFFF00, 0xFF00FF00, 0xFF00FFFF,
+                            0xFF0000FF, 0xFFFF00FF, 0xFFFF0000};
+                    p.setShader(new LinearGradient(0, 0, getWidth(), 0,
+                            rainbow, null, Shader.TileMode.CLAMP));
+                    rf.set(0, 0, getWidth(), getHeight());
+                    canvas.drawRoundRect(rf, getHeight() / 2f, getHeight() / 2f, p);
+                }
+            };
+            LinearLayout.LayoutParams rsLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(14));
+            rsLp.bottomMargin = dp(6);
+            container.addView(rainbowStrip, rsLp);
+
+            hueBar.setMax(360);
+            satBar.setMax(100);
+            valBar.setMax(100);
+
+            SeekBar.OnSeekBarChangeListener listener = new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                    if (updating[0]) return;
+                    hsv[0] = hueBar.getProgress();
+                    hsv[1] = satBar.getProgress() / 100f;
+                    hsv[2] = valBar.getProgress() / 100f;
+                    colors[activeSlot[0]] = Color.HSVToColor(hsv);
+                    slotViews[activeSlot[0]].setColorAndSelected(colors[activeSlot[0]], true);
+                }
+                @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+                @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+            };
+            hueBar.setOnSeekBarChangeListener(listener);
+            satBar.setOnSeekBarChangeListener(listener);
+            valBar.setOnSeekBarChangeListener(listener);
+
+            addSliderRow(container,
+                    GboardSettingsText.get(context, R.string.gboard_patches_key_effects_picker_hue),
+                    hueBar);
+            addSliderRow(container,
+                    GboardSettingsText.get(context, R.string.gboard_patches_key_effects_picker_sat),
+                    satBar);
+            addSliderRow(container,
+                    GboardSettingsText.get(context, R.string.gboard_patches_key_effects_picker_val),
+                    valBar);
+
+            syncSliders.run();
+
+            new AlertDialog.Builder(context)
+                    .setTitle(GboardSettingsText.get(
+                            context, R.string.gboard_patches_key_effects_palette_custom))
+                    .setView(container)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(android.R.string.ok, (d, w) -> {
+                        GboardKeyEffectsSettings.writeCustomColors(context, colors);
+                        GboardKeyEffectsSettings.writeEffectPalette(
+                                context, GboardKeyEffectsSettings.PALETTE_CUSTOM);
+                        refreshPaletteSelection();
+                        rebuildEffectGrid();
+                        previewView.triggerDemo();
+                    })
+                    .show();
+        }
+
+        private void addSliderRow(LinearLayout parent, String labelText, SeekBar bar) {
+            TextView label = new TextView(context);
+            label.setText(labelText);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+            label.setTextColor(dark ? 0xFFD1D5DB : 0xFF374151);
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            llp.topMargin = dp(8);
+            parent.addView(label, llp);
+
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            parent.addView(bar, blp);
+        }
+
+        private int dp(int v) {
+            return Math.round(v * density);
+        }
+    }
+
+    /**
+     * Live interactive 4-key mini-keyboard preview (A S D F) using the EXACT same Keys Cafe
+     * Z-order as the real keyboard:
+     *  1) Keyboard panel background
+     *  2) Layer 1 (Keyboard effect) drawn UNDERNEATH all 4 keys
+     *  3) Layer 3 (Key Motion) transform applied to the active key
+     *  4) Keycap shape + Layer 2 (Key Color) drawn ON the keycap UNDER the letter
+     *  5) Crisp white A / S / D / F label drawn ON TOP!
+     */
+    private static final class LivePreviewView extends View {
+        private static final String[] KEYS = {"A", "S", "D", "F"};
+        private final boolean dark;
+        private final float density;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF panelRect = new RectF();
+        private final RectF tempRect = new RectF();
+        private final RectF[] keyRects = {new RectF(), new RectF(), new RectF(), new RectF()};
+        private final Path clipPath = new Path();
+        private final Path panelClip = new Path();
+
+        private int activeKey = 1;
+        private long animStartMs = 0L;
+        private int colorStep = 0;
+        private final Runnable autoDemo = new Runnable() {
             @Override
             public void run() {
-                if (!previewFrame.isAttachedToWindow()) {
-                    return;
-                }
-                if (previewFrame.getWidth() > 0 && keyViews[demoIdx[0]].getWidth() > 0) {
-                    triggerPreviewTap(ctx, previewFrame, previewOverlay, keyViews[demoIdx[0]]);
-                    demoIdx[0] = (demoIdx[0] + 1) % keyViews.length;
-                }
-                handler.postDelayed(this, 1050L);
+                if (!isAttachedToWindow()) return;
+                activeKey = (activeKey + 1) % KEYS.length;
+                colorStep++;
+                animStartMs = SystemClock.uptimeMillis();
+                invalidate();
+                postDelayed(this, 1050L);
             }
         };
-        previewFrame.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override
-            public void onViewAttachedToWindow(View v) {
-                handler.removeCallbacks(demoTick);
-                handler.postDelayed(demoTick, 450L);
-            }
 
-            @Override
-            public void onViewDetachedFromWindow(View v) {
-                handler.removeCallbacks(demoTick);
-            }
-        });
-
-        LinearLayout.LayoutParams prevLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 96));
-        prevLp.bottomMargin = dp(ctx, 14);
-        root.addView(previewFrame, prevLp);
-
-        // --- 2. Three Pill Tabs (Keyboard | Key color | Key motion) ---
-        LinearLayout tabsRow = new LinearLayout(ctx);
-        tabsRow.setOrientation(LinearLayout.HORIZONTAL);
-        tabsRow.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams tabsLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tabsLp.bottomMargin = dp(ctx, 12);
-
-        String[] tabTitles = new String[] {
-                text(ctx, R.string.gboard_patches_key_effects_tab_keyboard),
-                text(ctx, R.string.gboard_patches_key_effects_tab_keycolor),
-                text(ctx, R.string.gboard_patches_key_effects_tab_motion)
-        };
-        LinearLayout gridHost = new LinearLayout(ctx);
-        gridHost.setOrientation(LinearLayout.VERTICAL);
-
-        TextView[] tabButtons = new TextView[3];
-        Runnable rebuildGrid = () -> {
-            styleTabs(ctx, tabButtons, activeTab, night);
-            populateEffectGrid(ctx, gridHost, activeTab, night, () -> {
-                triggerPreviewTap(ctx, previewFrame, previewOverlay, keyViews[1]);
-            });
-        };
-
-        for (int i = 0; i < 3; i++) {
-            final int tabIdx = i;
-            TextView tab = new TextView(ctx);
-            tab.setText(tabTitles[i]);
-            tab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-            tab.setTypeface(Typeface.DEFAULT_BOLD);
-            tab.setGravity(Gravity.CENTER);
-            tab.setPadding(dp(ctx, 12), dp(ctx, 8), dp(ctx, 12), dp(ctx, 8));
-            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            tlp.setMargins(dp(ctx, 3), 0, dp(ctx, 3), 0);
-            tab.setOnClickListener(v -> {
-                activeTab = tabIdx;
-                rebuildGrid.run();
-            });
-            tabsRow.addView(tab, tlp);
-            tabButtons[i] = tab;
-        }
-        root.addView(tabsRow, tabsLp);
-
-        // --- 3. 3-Column Visual Effect Tiles Grid ---
-        LinearLayout.LayoutParams gridLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        gridLp.bottomMargin = dp(ctx, 16);
-        root.addView(gridHost, gridLp);
-        rebuildGrid.run();
-
-        // --- 4. Visual 4-Circle Color Palette Section (matching Keys Cafe Select color!) ---
-        TextView palHeader = new TextView(ctx);
-        palHeader.setText(text(ctx, R.string.gboard_patches_key_effects_palette_title));
-        palHeader.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-        palHeader.setTypeface(Typeface.DEFAULT_BOLD);
-        palHeader.setTextColor(night ? 0xFFDADCE0 : 0xFF2C2F36);
-        LinearLayout.LayoutParams phLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        phLp.bottomMargin = dp(ctx, 10);
-        root.addView(palHeader, phLp);
-
-        LinearLayout paletteGridHost = new LinearLayout(ctx);
-        paletteGridHost.setOrientation(LinearLayout.VERTICAL);
-        Runnable[] rebuildPalettes = new Runnable[1];
-        rebuildPalettes[0] = () -> populatePaletteGrid(
-                ctx, paletteGridHost, night,
-                () -> {
-                    rebuildPalettes[0].run();
-                    rebuildGrid.run();
-                    triggerPreviewTap(ctx, previewFrame, previewOverlay, keyViews[2]);
-                });
-        rebuildPalettes[0].run();
-        root.addView(paletteGridHost);
-
-        return root;
-    }
-
-    private static void triggerPreviewTap(
-            Context ctx,
-            FrameLayout previewFrame,
-            GboardKeyEffectsOverlayView overlay,
-            View keyView) {
-        if (previewFrame.getWidth() <= 0 || keyView.getWidth() <= 0) return;
-        int bgMode = GboardKeyEffectsSettings.getEffectMode(ctx);
-        int keyColorMode = GboardKeyEffectsSettings.getKeyColorMode(ctx);
-        int motionMode = GboardKeyEffectsSettings.getKeyMotionMode(ctx);
-        int palette = GboardKeyEffectsSettings.getEffectPalette(ctx);
-        int intensity = GboardKeyEffectsSettings.getEffectIntensity(ctx);
-
-        int[] pLoc = new int[2];
-        int[] kLoc = new int[2];
-        previewFrame.getLocationOnScreen(pLoc);
-        keyView.getLocationOnScreen(kLoc);
-        RectF keyRect = new RectF(
-                kLoc[0] - pLoc[0],
-                kLoc[1] - pLoc[1],
-                kLoc[0] - pLoc[0] + keyView.getWidth(),
-                kLoc[1] - pLoc[1] + keyView.getHeight());
-        overlay.setClipBoundsRect(0, 0, previewFrame.getWidth(), previewFrame.getHeight());
-        overlay.spawn(keyRect.centerX(), keyRect.centerY(), keyRect,
-                bgMode, keyColorMode, palette, intensity);
-
-        if (motionMode != GboardKeyEffectsSettings.KEY_MOTION_OFF) {
-            float d = ctx.getResources().getDisplayMetrics().density;
-            keyView.animate().cancel();
-            keyView.setPivotX(keyView.getWidth() * 0.5f);
-            keyView.setPivotY(keyView.getHeight() * 0.5f);
-            if (motionMode == GboardKeyEffectsSettings.KEY_MOTION_SHRINK) {
-                keyView.setScaleX(0.82f);
-                keyView.setScaleY(0.82f);
-                keyView.animate().scaleX(1f).scaleY(1f).setDuration(220L).setInterpolator(SPRING_OUT).start();
-            } else if (motionMode == GboardKeyEffectsSettings.KEY_MOTION_GROW) {
-                keyView.setScaleX(1.16f);
-                keyView.setScaleY(1.16f);
-                keyView.animate().scaleX(1f).scaleY(1f).setDuration(220L).setInterpolator(SPRING_OUT).start();
-            } else if (motionMode == GboardKeyEffectsSettings.KEY_MOTION_TILT) {
-                keyView.setRotation(Math.random() < 0.5 ? -9f : 9f);
-                keyView.animate().rotation(0f).setDuration(240L).setInterpolator(SPRING_OUT).start();
-            } else if (motionMode == GboardKeyEffectsSettings.KEY_MOTION_BOUNCE) {
-                keyView.setTranslationY(-7f * d);
-                keyView.animate().translationY(0f).setDuration(240L).setInterpolator(SPRING_OUT).start();
-            }
-        }
-    }
-
-    private static void styleTabs(Context ctx, TextView[] tabs, int selected, boolean night) {
-        for (int i = 0; i < tabs.length; i++) {
-            boolean active = (i == selected);
-            GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(dp(ctx, 999));
-            bg.setColor(active ? (night ? 0xFF473C68 : 0xFFE5DCFF) : Color.TRANSPARENT);
-            tabs[i].setBackground(bg);
-            tabs[i].setTextColor(active
-                    ? (night ? Color.WHITE : 0xFF512DA8)
-                    : (night ? 0xFFAAB0BC : 0xFF5F6368));
-        }
-    }
-
-    private static void populateEffectGrid(
-            Context ctx, LinearLayout gridHost, int tab, boolean night, Runnable onChanged) {
-        gridHost.removeAllViews();
-        int[] modes;
-        String[] labels;
-        int selectedMode;
-        if (tab == 0) {
-            modes = new int[] {
-                    GboardKeyEffectsSettings.EFFECT_OFF,
-                    GboardKeyEffectsSettings.EFFECT_WATERCOLOR,
-                    GboardKeyEffectsSettings.EFFECT_COLOR_WAVE,
-                    GboardKeyEffectsSettings.EFFECT_SPLASH,
-                    GboardKeyEffectsSettings.EFFECT_NEON_GLOW,
-                    GboardKeyEffectsSettings.EFFECT_SPARKLES
-            };
-            labels = new String[] {
-                    text(ctx, R.string.gboard_patches_key_effects_mode_off),
-                    text(ctx, R.string.gboard_patches_key_effects_mode_watercolor),
-                    text(ctx, R.string.gboard_patches_key_effects_mode_wave),
-                    text(ctx, R.string.gboard_patches_key_effects_mode_splash),
-                    text(ctx, R.string.gboard_patches_key_effects_mode_neon),
-                    text(ctx, R.string.gboard_patches_key_effects_mode_sparkles)
-            };
-            selectedMode = GboardKeyEffectsSettings.getEffectMode(ctx);
-        } else if (tab == 1) {
-            modes = new int[] {
-                    GboardKeyEffectsSettings.KEY_COLOR_OFF,
-                    GboardKeyEffectsSettings.KEY_COLOR_SOLID,
-                    GboardKeyEffectsSettings.KEY_COLOR_GRADIENT,
-                    GboardKeyEffectsSettings.KEY_COLOR_BORDER
-            };
-            labels = new String[] {
-                    text(ctx, R.string.gboard_patches_key_effects_mode_off),
-                    text(ctx, R.string.gboard_patches_key_effects_keycolor_solid),
-                    text(ctx, R.string.gboard_patches_key_effects_keycolor_gradient),
-                    text(ctx, R.string.gboard_patches_key_effects_keycolor_border)
-            };
-            selectedMode = GboardKeyEffectsSettings.getKeyColorMode(ctx);
-        } else {
-            modes = new int[] {
-                    GboardKeyEffectsSettings.KEY_MOTION_OFF,
-                    GboardKeyEffectsSettings.KEY_MOTION_SHRINK,
-                    GboardKeyEffectsSettings.KEY_MOTION_GROW,
-                    GboardKeyEffectsSettings.KEY_MOTION_TILT,
-                    GboardKeyEffectsSettings.KEY_MOTION_BOUNCE
-            };
-            labels = new String[] {
-                    text(ctx, R.string.gboard_patches_key_effects_mode_off),
-                    text(ctx, R.string.gboard_patches_key_effects_motion_shrink),
-                    text(ctx, R.string.gboard_patches_key_effects_motion_grow),
-                    text(ctx, R.string.gboard_patches_key_effects_motion_tilt),
-                    text(ctx, R.string.gboard_patches_key_effects_motion_bounce)
-            };
-            selectedMode = GboardKeyEffectsSettings.getKeyMotionMode(ctx);
+        LivePreviewView(Context context, boolean dark) {
+            super(context);
+            this.dark = dark;
+            this.density = context.getResources().getDisplayMetrics().density;
+            textPaint.setTypeface(Typeface.DEFAULT_BOLD);
+            textPaint.setTextAlign(Paint.Align.CENTER);
+            textPaint.setTextSize(17f * density);
+            animStartMs = SystemClock.uptimeMillis();
         }
 
-        int[] paletteColors = GboardKeyEffectsSettings.resolvePaletteColors(
-                ctx, GboardKeyEffectsSettings.getEffectPalette(ctx));
-
-        int cols = 3;
-        LinearLayout row = null;
-        for (int i = 0; i < modes.length; i++) {
-            if (i % cols == 0) {
-                row = new LinearLayout(ctx);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                rlp.bottomMargin = dp(ctx, 10);
-                gridHost.addView(row, rlp);
-            }
-            final int modeVal = modes[i];
-            boolean isSelected = (modeVal == selectedMode);
-
-            LinearLayout cell = new LinearLayout(ctx);
-            cell.setOrientation(LinearLayout.VERTICAL);
-            cell.setGravity(Gravity.CENTER_HORIZONTAL);
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            clp.setMargins(dp(ctx, 4), 0, dp(ctx, 4), 0);
-
-            EffectTileView tile = new EffectTileView(ctx, tab, modeVal, isSelected, paletteColors, night);
-            tile.setOnClickListener(v -> {
-                if (tab == 0) {
-                    GboardKeyEffectsSettings.writeEffectMode(ctx, modeVal);
-                } else if (tab == 1) {
-                    GboardKeyEffectsSettings.writeKeyColorMode(ctx, modeVal);
-                } else {
-                    GboardKeyEffectsSettings.writeKeyMotionMode(ctx, modeVal);
-                }
-                if (!GboardKeyEffectsSettings.isEffectsMasterEnabled(ctx) && modeVal != 0) {
-                    GboardKeyEffectsSettings.writeEffectsMasterEnabled(ctx, true);
-                }
-                populateEffectGrid(ctx, gridHost, tab, night, onChanged);
-                onChanged.run();
-            });
-            cell.addView(tile, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 84)));
-
-            TextView caption = new TextView(ctx);
-            caption.setText(labels[i]);
-            caption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-            caption.setTextColor(isSelected
-                    ? (night ? 0xFFD0BCFF : 0xFF512DA8)
-                    : (night ? 0xFFBDC1C6 : 0xFF5F6368));
-            caption.setGravity(Gravity.CENTER);
-            caption.setMaxLines(2);
-            LinearLayout.LayoutParams capLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            capLp.topMargin = dp(ctx, 4);
-            cell.addView(caption, capLp);
-
-            row.addView(cell, clp);
+        void triggerDemo() {
+            colorStep++;
+            animStartMs = SystemClock.uptimeMillis();
+            invalidate();
         }
-        // Pad incomplete final row so tiles keep uniform width
-        if (row != null) {
-            int rem = modes.length % cols;
-            if (rem != 0) {
-                for (int j = rem; j < cols; j++) {
-                    View spacer = new View(ctx);
-                    LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, dp(ctx, 1), 1f);
-                    slp.setMargins(dp(ctx, 4), 0, dp(ctx, 4), 0);
-                    row.addView(spacer, slp);
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            removeCallbacks(autoDemo);
+            postDelayed(autoDemo, 450L);
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            removeCallbacks(autoDemo);
+            super.onDetachedFromWindow();
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                float x = event.getX();
+                for (int i = 0; i < keyRects.length; i++) {
+                    if (x >= keyRects[i].left - 6 * density && x <= keyRects[i].right + 6 * density) {
+                        activeKey = i;
+                        colorStep++;
+                        animStartMs = SystemClock.uptimeMillis();
+                        invalidate();
+                        return true;
+                    }
                 }
             }
+            return super.onTouchEvent(event);
         }
-    }
 
-    private static void populatePaletteGrid(
-            Context ctx, LinearLayout host, boolean night, Runnable onChanged) {
-        host.removeAllViews();
-        int selected = GboardKeyEffectsSettings.getEffectPalette(ctx);
-        int total = 10; // 0=Rainbow, 1..8=Presets, 9=Custom 4 circles
-        LinearLayout row = null;
-        for (int i = 0; i < total; i++) {
-            if (i % 2 == 0) {
-                row = new LinearLayout(ctx);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                rlp.bottomMargin = dp(ctx, 8);
-                host.addView(row, rlp);
-            }
-            final int palIdx = i;
-            boolean isCustom = (palIdx == GboardKeyEffectsSettings.PALETTE_CUSTOM);
-            boolean isRainbow = (palIdx == GboardKeyEffectsSettings.PALETTE_RAINBOW);
-            int[] colors = GboardKeyEffectsSettings.resolvePaletteColors(ctx, palIdx);
-            PaletteRowView pv = new PaletteRowView(
-                    ctx, colors, isRainbow, isCustom, palIdx == selected, night);
-            pv.setOnClickListener(v -> {
-                if (isCustom) {
-                    showVisualFourColorPickerDialog(ctx, night, onChanged);
-                } else {
-                    GboardKeyEffectsSettings.writeEffectPalette(ctx, palIdx);
-                    onChanged.run();
-                }
-            });
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0, dp(ctx, 50), 1f);
-            plp.setMargins(dp(ctx, 4), 0, dp(ctx, 4), 0);
-            row.addView(pv, plp);
-        }
-    }
+        @Override
+        protected void onDraw(Canvas canvas) {
+            int w = getWidth();
+            int h = getHeight();
+            if (w <= 0 || h <= 0) return;
 
-    /** Visual 4-color HSV picker dialog (zero HEX typing!) matching Keys Cafe's custom picker. */
-    private static void showVisualFourColorPickerDialog(
-            Context ctx, boolean night, Runnable onSaved) {
-        int[] current = GboardKeyEffectsSettings.parseCustomColors(
-                GboardKeyEffectsSettings.getCustomColorsRaw(ctx));
-        int[] working = current.clone();
-        final int[] activeSlot = new int[] {0};
-        final float[] hsv = new float[3];
-        Color.colorToHSV(working[0], hsv);
+            panelRect.set(0, 0, w, h);
+            float panelRadius = 18f * density;
+            paint.setShader(null);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(dark ? 0xFF14161D : 0xFFE5E9F0);
+            canvas.drawRoundRect(panelRect, panelRadius, panelRadius, paint);
 
-        LinearLayout layout = new LinearLayout(ctx);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(dp(ctx, 20), dp(ctx, 16), dp(ctx, 20), dp(ctx, 8));
-
-        // 4 clickable color circles at top
-        LinearLayout circlesRow = new LinearLayout(ctx);
-        circlesRow.setOrientation(LinearLayout.HORIZONTAL);
-        circlesRow.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams crLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        crLp.bottomMargin = dp(ctx, 18);
-
-        View[] slotViews = new View[4];
-        SeekBar hueBar = new SeekBar(ctx);
-        SeekBar satBar = new SeekBar(ctx);
-        SeekBar valBar = new SeekBar(ctx);
-        hueBar.setMax(360);
-        satBar.setMax(100);
-        valBar.setMax(100);
-
-        Runnable refreshCircles = () -> {
+            float padX = 16f * density;
+            float gap = 10f * density;
+            float keyW = (w - padX * 2f - gap * 3f) / 4f;
+            float keyH = 48f * density;
+            float top = (h - keyH) * 0.5f;
             for (int i = 0; i < 4; i++) {
-                GradientDrawable gd = new GradientDrawable();
-                gd.setShape(GradientDrawable.OVAL);
-                gd.setColor(working[i]);
-                if (i == activeSlot[0]) {
-                    gd.setStroke(dp(ctx, 3), night ? Color.WHITE : 0xFF1F2229);
-                } else {
-                    gd.setStroke(dp(ctx, 1), 0x44888888);
+                float left = padX + i * (keyW + gap);
+                keyRects[i].set(left, top, left + keyW, top + keyH);
+            }
+
+            Context ctx = getContext();
+            int bgMode = GboardKeyEffectsSettings.getEffectMode(ctx);
+            int keyColorMode = GboardKeyEffectsSettings.getKeyColorMode(ctx);
+            int motionMode = GboardKeyEffectsSettings.getKeyMotionMode(ctx);
+            int palette = GboardKeyEffectsSettings.getEffectPalette(ctx);
+            float alphaScale = GboardKeyEffectsSettings.getEffectIntensity(ctx) / 100f;
+
+            long elapsed = SystemClock.uptimeMillis() - animStartMs;
+            float p = Math.min(1f, Math.max(0f, elapsed / 760f));
+            boolean animRunning = elapsed < 760L;
+
+            int c1 = GboardKeyEffectsBackgroundDrawable.pickColor(ctx, palette, colorStep);
+            int c2 = GboardKeyEffectsBackgroundDrawable.pickColor(ctx, palette, colorStep + 1);
+            int c3 = GboardKeyEffectsBackgroundDrawable.pickColor(ctx, palette, colorStep + 2);
+
+            int panelSave = canvas.save();
+            panelClip.reset();
+            panelClip.addRoundRect(panelRect, panelRadius, panelRadius, Path.Direction.CW);
+            canvas.clipPath(panelClip);
+
+            // LAYER 1: Keyboard underlay effect drawn UNDERNEATH all 4 keys!
+            if (bgMode != GboardKeyEffectsSettings.EFFECT_OFF && animRunning) {
+                RectF activeRect = keyRects[activeKey];
+                GboardKeyEffectsBackgroundDrawable.drawEffect(
+                        canvas, paint, tempRect,
+                        activeRect.centerX(), activeRect.centerY(),
+                        52f * density, w, h,
+                        bgMode, c1, c2, c3, p, alphaScale,
+                        animStartMs ^ (colorStep * 131L), density);
+            }
+
+            // LAYER 2 & 3: Draw the 4 keycaps ON TOP of the keyboard underlay!
+            float keyRadius = 10f * density;
+            for (int i = 0; i < 4; i++) {
+                RectF kr = keyRects[i];
+                int keySave = canvas.save();
+
+                // Apply Layer 3 Key Motion to active key
+                if (i == activeKey && motionMode != GboardKeyEffectsSettings.KEY_MOTION_OFF && elapsed < 360L) {
+                    float mp = elapsed / 360f;
+                    applyPreviewMotionTransform(canvas, kr, motionMode, mp, density);
                 }
-                slotViews[i].setBackground(gd);
+
+                // Base keycap background
+                paint.setShader(null);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(dark ? 0xFF282C38 : 0xFFFFFFFF);
+                canvas.drawRoundRect(kr, keyRadius, keyRadius, paint);
+
+                // Layer 2: Key Color effect ON keycap, UNDER letter
+                if (i == activeKey && keyColorMode != GboardKeyEffectsSettings.KEY_COLOR_OFF && elapsed < 520L) {
+                    float kp = Math.min(1f, elapsed / 520f);
+                    GboardKeyCapEffectDrawable.drawKeyColorEffect(
+                            canvas, paint, clipPath, kr, keyRadius,
+                            keyColorMode, c1, c2, kp, alphaScale,
+                            animStartMs, density);
+                }
+
+                // Crisp key letter ON TOP
+                textPaint.setColor(dark ? 0xFFF3F4F6 : 0xFF1F2937);
+                Paint.FontMetrics fm = textPaint.getFontMetrics();
+                float textY = kr.centerY() - (fm.ascent + fm.descent) * 0.5f;
+                canvas.drawText(KEYS[i], kr.centerX(), textY, textPaint);
+
+                canvas.restoreToCount(keySave);
             }
-        };
 
-        Runnable loadSlotIntoBars = () -> {
-            Color.colorToHSV(working[activeSlot[0]], hsv);
-            hueBar.setProgress(Math.round(hsv[0]));
-            satBar.setProgress(Math.round(hsv[1] * 100f));
-            valBar.setProgress(Math.round(hsv[2] * 100f));
-            refreshCircles.run();
-        };
+            canvas.restoreToCount(panelSave);
 
-        for (int i = 0; i < 4; i++) {
-            final int slot = i;
-            View circle = new View(ctx);
-            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(ctx, 46), dp(ctx, 46));
-            slp.setMargins(dp(ctx, 8), 0, dp(ctx, 8), 0);
-            circle.setOnClickListener(v -> {
-                activeSlot[0] = slot;
-                loadSlotIntoBars.run();
-            });
-            circlesRow.addView(circle, slp);
-            slotViews[i] = circle;
+            // Panel border
+            paint.setShader(null);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1f * density);
+            paint.setColor(dark ? 0xFF2D3140 : 0xFFCBD5E1);
+            canvas.drawRoundRect(panelRect, panelRadius, panelRadius, paint);
+
+            if (animRunning) {
+                postInvalidateOnAnimation();
+            }
         }
-        layout.addView(circlesRow, crLp);
+    }
 
-        // Rainbow Hue bar track
-        GradientDrawable rainbowTrack = new GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[] {0xFFFF0000, 0xFFFFFF00, 0xFF00FF00, 0xFF00FFFF, 0xFF0000FF, 0xFFFF00FF, 0xFFFF0000});
-        rainbowTrack.setCornerRadius(dp(ctx, 8));
-        hueBar.setBackground(rainbowTrack);
-        hueBar.setPadding(dp(ctx, 10), dp(ctx, 8), dp(ctx, 10), dp(ctx, 8));
-
-        SeekBar.OnSeekBarChangeListener listener = new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (!fromUser) return;
-                hsv[0] = hueBar.getProgress();
-                hsv[1] = satBar.getProgress() / 100f;
-                hsv[2] = valBar.getProgress() / 100f;
-                working[activeSlot[0]] = Color.HSVToColor(hsv);
-                refreshCircles.run();
+    private static void applyPreviewMotionTransform(
+            Canvas canvas, RectF rect, int motionMode, float progress, float density) {
+        // Smooth bell curve: peaks around p=0.28 and springs back to 0 at p=1.0
+        float impulse = (float) Math.sin(Math.min(1f, progress) * Math.PI);
+        float damped = impulse * (1f - 0.25f * progress);
+        switch (motionMode) {
+            case GboardKeyEffectsSettings.KEY_MOTION_TILT:
+                canvas.rotate(-12f * damped, rect.centerX(), rect.centerY());
+                break;
+            case GboardKeyEffectsSettings.KEY_MOTION_SLIDE:
+                float wave = (float) Math.sin(progress * Math.PI * 2.0) * (1f - progress);
+                canvas.translate(5.5f * density * wave, 0f);
+                break;
+            case GboardKeyEffectsSettings.KEY_MOTION_SHRINK: {
+                float s = 1f - 0.22f * damped;
+                canvas.scale(s, s, rect.centerX(), rect.centerY());
+                break;
             }
-            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
-        };
-        hueBar.setOnSeekBarChangeListener(listener);
-        satBar.setOnSeekBarChangeListener(listener);
-        valBar.setOnSeekBarChangeListener(listener);
-
-        addLabeledBar(ctx, layout, text(ctx, R.string.gboard_patches_key_effects_picker_hue), hueBar, night);
-        addLabeledBar(ctx, layout, text(ctx, R.string.gboard_patches_key_effects_picker_sat), satBar, night);
-        addLabeledBar(ctx, layout, text(ctx, R.string.gboard_patches_key_effects_picker_val), valBar, night);
-        loadSlotIntoBars.run();
-
-        new AlertDialog.Builder(ctx)
-                .setTitle(text(ctx, R.string.gboard_patches_key_effects_palette_custom))
-                .setView(layout)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(android.R.string.ok, (d, w) -> {
-                    GboardKeyEffectsSettings.writeCustomColors(ctx, working);
-                    GboardKeyEffectsSettings.writeEffectPalette(
-                            ctx, GboardKeyEffectsSettings.PALETTE_CUSTOM);
-                    onSaved.run();
-                })
-                .show();
+            case GboardKeyEffectsSettings.KEY_MOTION_GROW: {
+                float s = 1f + 0.18f * damped;
+                canvas.scale(s, s, rect.centerX(), rect.centerY());
+                break;
+            }
+            case GboardKeyEffectsSettings.KEY_MOTION_BOUNCE:
+                canvas.translate(0f, -7.5f * density * damped);
+                break;
+            default:
+                break;
+        }
     }
 
-    private static void addLabeledBar(
-            Context ctx, LinearLayout parent, String label, SeekBar bar, boolean night) {
-        TextView tv = new TextView(ctx);
-        tv.setText(label);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        tv.setTextColor(night ? 0xFFBDC1C6 : 0xFF5F6368);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tlp.topMargin = dp(ctx, 8);
-        tlp.bottomMargin = dp(ctx, 4);
-        parent.addView(tv, tlp);
-        parent.addView(bar, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-    }
-
-    /** Custom-drawn miniature Keys Cafe effect preview tile (key 'A' + exact effect illustration). */
+    /**
+     * LIVE-ANIMATED visual tile (1-to-1 like Samsung Keys Cafe) for Keyboard, Key Color, and Key Motion.
+     */
     private static final class EffectTileView extends View {
+        private static final long CYCLE_MS = 1600L;
+
+        private final boolean dark;
         private final int tab;
         private final int mode;
         private final boolean selected;
-        private final int[] colors;
-        private final boolean night;
-        private final float d;
+        private final int phaseIndex;
+        private final float density;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF cardRect = new RectF();
+        private final RectF keyRect = new RectF();
+        private final RectF tempRect = new RectF();
+        private final Path clipPath = new Path();
+        private final Path cardClip = new Path();
 
-        EffectTileView(Context ctx, int tab, int mode, boolean selected, int[] colors, boolean night) {
-            super(ctx);
+        EffectTileView(Context context, boolean dark, int tab, int mode, boolean selected, int phaseIndex) {
+            super(context);
+            this.dark = dark;
             this.tab = tab;
             this.mode = mode;
             this.selected = selected;
-            this.colors = colors;
-            this.night = night;
-            this.d = ctx.getResources().getDisplayMetrics().density;
-            textPaint.setTextAlign(Paint.Align.CENTER);
+            this.phaseIndex = phaseIndex;
+            this.density = context.getResources().getDisplayMetrics().density;
             textPaint.setTypeface(Typeface.DEFAULT_BOLD);
+            textPaint.setTextAlign(Paint.Align.CENTER);
+        }
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            if (mode != 0) {
+                postInvalidateOnAnimation();
+            }
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
-            float w = getWidth();
-            float h = getHeight();
+            int w = getWidth();
+            int h = getHeight();
             if (w <= 0 || h <= 0) return;
 
-            float pad = 4f * d;
-            RectF card = new RectF(pad, pad, w - pad, h - pad);
-            float cardR = 14f * d;
+            float pad = 3f * density;
+            cardRect.set(pad, pad, w - pad, h - pad);
+            float cardRadius = 14f * density;
 
-            // Card background
+            // Card base background
             paint.setShader(null);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(night ? 0xFF23262E : 0xFFF3F5F9);
-            canvas.drawRoundRect(card, cardR, cardR, paint);
+            paint.setColor(dark ? 0xFF1D202A : 0xFFF3F4F6);
+            canvas.drawRoundRect(cardRect, cardRadius, cardRadius, paint);
 
-            float cx = card.centerX();
-            float cy = card.centerY();
-            int c1 = colors[0];
-            int c2 = colors[1 % colors.length];
-            int c3 = colors[2 % colors.length];
+            // Compute animation phase [0..1] (with subtle stagger per tile so they look organic)
+            long now = SystemClock.uptimeMillis() + phaseIndex * 180L;
+            long cycleNum = now / CYCLE_MS;
+            float cyclePos = (now % CYCLE_MS) / (float) CYCLE_MS;
+            // Active animation runs during [0.0..0.72], short rest [0.72..1.0]
+            float animP = Math.min(1f, cyclePos / 0.72f);
+            boolean animActive = (mode != 0) && (cyclePos < 0.72f);
 
-            // Clip inside card for background effects
-            int save = canvas.save();
-            canvas.clipRect(card);
+            Context ctx = getContext();
+            int palette = GboardKeyEffectsSettings.getEffectPalette(ctx);
+            int step = (int) (cycleNum % 8) + phaseIndex;
+            int c1 = GboardKeyEffectsBackgroundDrawable.pickColor(ctx, palette, step);
+            int c2 = GboardKeyEffectsBackgroundDrawable.pickColor(ctx, palette, step + 1);
+            int c3 = GboardKeyEffectsBackgroundDrawable.pickColor(ctx, palette, step + 2);
 
-            if (tab == 0 && mode != 0) {
-                if (mode == GboardKeyEffectsSettings.EFFECT_WATERCOLOR) {
-                    paint.setShader(new RadialGradient(cx - 10 * d, cy - 8 * d, 32 * d,
-                            withAlpha(c1, 175), withAlpha(c1, 0), Shader.TileMode.CLAMP));
-                    canvas.drawCircle(cx - 10 * d, cy - 8 * d, 32 * d, paint);
-                    paint.setShader(new RadialGradient(cx + 12 * d, cy + 8 * d, 30 * d,
-                            withAlpha(c2, 165), withAlpha(c2, 0), Shader.TileMode.CLAMP));
-                    canvas.drawCircle(cx + 12 * d, cy + 8 * d, 30 * d, paint);
-                    paint.setShader(null);
-                } else if (mode == GboardKeyEffectsSettings.EFFECT_COLOR_WAVE) {
-                    paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(2.5f * d);
-                    paint.setColor(withAlpha(c1, 195));
-                    canvas.drawCircle(cx, cy, 26 * d, paint);
-                    paint.setColor(withAlpha(c2, 160));
-                    canvas.drawCircle(cx, cy, 34 * d, paint);
-                    paint.setStyle(Paint.Style.FILL);
-                } else if (mode == GboardKeyEffectsSettings.EFFECT_SPLASH) {
-                    paint.setColor(withAlpha(c1, 200));
-                    canvas.drawCircle(cx - 22 * d, cy - 18 * d, 6 * d, paint);
-                    canvas.drawCircle(cx + 24 * d, cy - 14 * d, 4.5f * d, paint);
-                    paint.setColor(withAlpha(c2, 200));
-                    canvas.drawCircle(cx + 20 * d, cy + 20 * d, 6.5f * d, paint);
-                    paint.setColor(withAlpha(c3, 200));
-                    canvas.drawCircle(cx - 20 * d, cy + 16 * d, 5 * d, paint);
-                } else if (mode == GboardKeyEffectsSettings.EFFECT_NEON_GLOW) {
-                    paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(3.5f * d);
-                    paint.setColor(c1);
-                    canvas.drawCircle(cx, cy, 28 * d, paint);
-                    paint.setStrokeWidth(1.5f * d);
-                    paint.setColor(Color.WHITE);
-                    canvas.drawCircle(cx, cy, 23 * d, paint);
-                    paint.setStyle(Paint.Style.FILL);
-                } else if (mode == GboardKeyEffectsSettings.EFFECT_SPARKLES) {
-                    float[][] pts = {{-24, -18}, {22, -20}, {26, 4}, {-25, 14}, {14, 24}, {-8, -26}};
-                    for (int i = 0; i < pts.length; i++) {
-                        paint.setColor(colors[i % colors.length]);
-                        canvas.drawCircle(cx + pts[i][0] * d, cy + pts[i][1] * d,
-                                (i % 2 == 0 ? 3.2f : 2.2f) * d, paint);
-                    }
-                }
-            }
+            float kw = Math.min(w, h) * 0.44f;
+            float kh = kw * 1.02f;
+            keyRect.set(w * 0.5f - kw * 0.5f, h * 0.5f - kh * 0.5f,
+                    w * 0.5f + kw * 0.5f, h * 0.5f + kh * 0.5f);
+            float keyRadius = 7.5f * density;
 
-            // Miniature keycap 'A'
-            float kw = 36f * d;
-            float kh = 38f * d;
-            float rot = 0f;
-            float dy = 0f;
-            if (tab == 2) {
-                if (mode == GboardKeyEffectsSettings.KEY_MOTION_SHRINK) {
-                    kw = 27f * d; kh = 29f * d;
-                } else if (mode == GboardKeyEffectsSettings.KEY_MOTION_GROW) {
-                    kw = 46f * d; kh = 48f * d;
-                } else if (mode == GboardKeyEffectsSettings.KEY_MOTION_TILT) {
-                    rot = -14f;
-                } else if (mode == GboardKeyEffectsSettings.KEY_MOTION_BOUNCE) {
-                    dy = -8f * d;
-                }
-            }
+            int cardSave = canvas.save();
+            cardClip.reset();
+            cardClip.addRoundRect(cardRect, cardRadius, cardRadius, Path.Direction.CW);
+            canvas.clipPath(cardClip);
 
-            canvas.save();
-            canvas.translate(cx, cy + dy);
-            canvas.rotate(rot);
-            RectF keyRect = new RectF(-kw * 0.5f, -kh * 0.5f, kw * 0.5f, kh * 0.5f);
-            float kr = 7f * d;
-
-            paint.setStyle(Paint.Style.FILL);
-            paint.setShader(null);
-            if (tab == 1 && mode == GboardKeyEffectsSettings.KEY_COLOR_SOLID) {
-                paint.setColor(withAlpha(c1, 195));
-            } else if (tab == 1 && mode == GboardKeyEffectsSettings.KEY_COLOR_GRADIENT) {
-                paint.setShader(new LinearGradient(
-                        keyRect.left, keyRect.top, keyRect.right, keyRect.bottom,
-                        withAlpha(c1, 210), withAlpha(c2, 210), Shader.TileMode.CLAMP));
-            } else {
-                paint.setColor(night ? 0xFF363B47 : 0xFFFFFFFF);
-            }
-            canvas.drawRoundRect(keyRect, kr, kr, paint);
-            paint.setShader(null);
-
-            if (tab == 1 && mode == GboardKeyEffectsSettings.KEY_COLOR_BORDER) {
+            if (mode == 0) {
+                // Off tile: neutral mini keycap with crisp X
+                paint.setColor(dark ? 0xFF2B2F3D : 0xFFE5E7EB);
+                canvas.drawRoundRect(keyRect, keyRadius, keyRadius, paint);
                 paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(2.4f * d);
-                paint.setColor(c1);
-                canvas.drawRoundRect(keyRect, kr, kr, paint);
+                paint.setStrokeWidth(2f * density);
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setColor(dark ? 0xFF6B7280 : 0xFF9CA3AF);
+                float r = 6f * density;
+                canvas.drawLine(w * 0.5f - r, h * 0.5f - r, w * 0.5f + r, h * 0.5f + r, paint);
+                canvas.drawLine(w * 0.5f + r, h * 0.5f - r, w * 0.5f - r, h * 0.5f + r, paint);
                 paint.setStyle(Paint.Style.FILL);
+            } else if (tab == TAB_KEYBOARD) {
+                // LAYER 1 TILE: Live animated Keyboard effect UNDERNEATH the mini "A" keycap!
+                if (animActive) {
+                    GboardKeyEffectsBackgroundDrawable.drawEffect(
+                            canvas, paint, tempRect,
+                            w * 0.5f, h * 0.5f,
+                            Math.min(w, h) * 0.34f,
+                            cardRect.width(), cardRect.height(),
+                            mode, c1, c2, c3, animP, 1.0f,
+                            cycleNum * 97L + phaseIndex, density);
+                }
+                // Mini keycap ON TOP of the underlay effect
+                paint.setShader(null);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(dark ? 0xFF2E3240 : 0xFFFFFFFF);
+                canvas.drawRoundRect(keyRect, keyRadius, keyRadius, paint);
+                drawKeyLetter(canvas, keyRect, dark ? 0xFFE5E7EB : 0xFF334155, 14f * density);
+            } else if (tab == TAB_KEY_COLOR) {
+                // LAYER 2 TILE: Base mini keycap + LIVE animated Key Color effect UNDER "A"!
+                paint.setShader(null);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(dark ? 0xFF2E3240 : 0xFFFFFFFF);
+                canvas.drawRoundRect(keyRect, keyRadius, keyRadius, paint);
+                if (animActive) {
+                    GboardKeyCapEffectDrawable.drawKeyColorEffect(
+                            canvas, paint, clipPath, keyRect, keyRadius,
+                            mode, c1, c2, animP, 1.0f,
+                            cycleNum * 53L + phaseIndex, density);
+                }
+                drawKeyLetter(canvas, keyRect, dark ? 0xFFFFFFFF : 0xFF1E293B, 14f * density);
+            } else {
+                // LAYER 3 TILE: LIVE animated Key Motion on the mini "A" keycap!
+                int ks = canvas.save();
+                if (animActive) {
+                    applyPreviewMotionTransform(canvas, keyRect, mode, animP, density);
+                }
+                paint.setShader(null);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(dark ? 0xFF34394A : 0xFFFFFFFF);
+                canvas.drawRoundRect(keyRect, keyRadius, keyRadius, paint);
+                drawKeyLetter(canvas, keyRect, dark ? 0xFFF3F4F6 : 0xFF1E293B, 14f * density);
+                canvas.restoreToCount(ks);
             }
 
-            textPaint.setTextSize(mode == GboardKeyEffectsSettings.KEY_MOTION_SHRINK ? 12f * d : 15f * d);
-            textPaint.setColor(mode == 0
-                    ? (night ? 0xFF7D8494 : 0xFF9AA0A6)
-                    : (night ? Color.WHITE : 0xFF1F2229));
-            Paint.FontMetrics fm = textPaint.getFontMetrics();
-            float ty = -(fm.ascent + fm.descent) * 0.5f;
-            canvas.drawText(mode == 0 ? "\u2715" : "A", 0f, ty, textPaint);
-            canvas.restore();
-            canvas.restoreToCount(save);
+            canvas.restoreToCount(cardSave);
 
-            // Selection border + purple checkmark badge (1-в-1 like Keys Cafe!)
+            // Selection purple border & top-right checkmark badge (like Keys Cafe)
             if (selected) {
+                paint.setShader(null);
                 paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(2.2f * d);
+                paint.setStrokeWidth(2.2f * density);
                 paint.setColor(ACCENT_PURPLE);
-                canvas.drawRoundRect(card, cardR, cardR, paint);
+                canvas.drawRoundRect(cardRect, cardRadius, cardRadius, paint);
 
-                float br = 9f * d;
-                float bx = card.right - 2f * d;
-                float by = card.top + 2f * d;
+                float br = 9.5f * density;
+                float bx = cardRect.right - 2f * density;
+                float by = cardRect.top + 2f * density;
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(ACCENT_PURPLE);
                 canvas.drawCircle(bx, by, br, paint);
+
                 paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(2f * d);
-                paint.setColor(Color.WHITE);
+                paint.setStrokeWidth(2f * density);
                 paint.setStrokeCap(Paint.Cap.ROUND);
-                canvas.drawLine(bx - 3.5f * d, by + 0.2f * d, bx - 0.8f * d, by + 3f * d, paint);
-                canvas.drawLine(bx - 0.8f * d, by + 3f * d, bx + 4f * d, by - 2.6f * d, paint);
+                paint.setStrokeJoin(Paint.Join.ROUND);
+                paint.setColor(0xFFFFFFFF);
+                Path check = new Path();
+                check.moveTo(bx - 4f * density, by + 0.5f * density);
+                check.lineTo(bx - 1f * density, by + 3.5f * density);
+                check.lineTo(bx + 4.5f * density, by - 3f * density);
+                canvas.drawPath(check, paint);
+                paint.setStyle(Paint.Style.FILL);
             }
+
+            if (mode != 0 && isAttachedToWindow()) {
+                postInvalidateOnAnimation();
+            }
+        }
+
+        private void drawKeyLetter(Canvas canvas, RectF rect, int color, float textSizePx) {
+            textPaint.setColor(color);
+            textPaint.setTextSize(textSizePx);
+            Paint.FontMetrics fm = textPaint.getFontMetrics();
+            float ty = rect.centerY() - (fm.ascent + fm.descent) * 0.5f;
+            canvas.drawText("A", rect.centerX(), ty, textPaint);
         }
     }
 
-    /** Custom-drawn 4-overlapping-circle palette card (1-в-1 like Keys Cafe Select color!). */
-    private static final class PaletteRowView extends View {
-        private final int[] colors;
-        private final boolean rainbow;
-        private final boolean custom;
-        private final boolean selected;
-        private final boolean night;
-        private final float d;
+    /**
+     * Keys Cafe-style 4-overlapping-circle palette tile (Rainbow, 8 presets, or Custom dashed tile).
+     */
+    private static final class PaletteTileView extends View {
+        private final boolean dark;
+        private final int paletteIdx;
+        private boolean selected;
+        private final float density;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint dashPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF cardRect = new RectF();
 
-        PaletteRowView(Context ctx, int[] colors, boolean rainbow, boolean custom,
-                boolean selected, boolean night) {
-            super(ctx);
-            this.colors = colors;
-            this.rainbow = rainbow;
-            this.custom = custom;
+        PaletteTileView(Context context, boolean dark, int paletteIdx, boolean selected) {
+            super(context);
+            this.dark = dark;
+            this.paletteIdx = paletteIdx;
             this.selected = selected;
-            this.night = night;
-            this.d = ctx.getResources().getDisplayMetrics().density;
-            textPaint.setTextAlign(Paint.Align.CENTER);
-            textPaint.setTextSize(13f * d);
+            this.density = context.getResources().getDisplayMetrics().density;
+            dashPaint.setStyle(Paint.Style.STROKE);
+            dashPaint.setStrokeWidth(1.5f * density);
+            dashPaint.setPathEffect(new DashPathEffect(new float[] {4f * density, 3f * density}, 0f));
+        }
+
+        void setSelectedState(boolean selected) {
+            this.selected = selected;
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
-            float w = getWidth();
-            float h = getHeight();
+            int w = getWidth();
+            int h = getHeight();
             if (w <= 0 || h <= 0) return;
 
-            RectF card = new RectF(2 * d, 2 * d, w - 2 * d, h - 2 * d);
+            float pad = 2.5f * density;
+            cardRect.set(pad, pad, w - pad, h - pad);
+            float cardRadius = 12f * density;
+
             paint.setShader(null);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(night ? 0xFF23262E : 0xFFF3F5F9);
-            canvas.drawRoundRect(card, 14 * d, 14 * d, paint);
+            paint.setColor(dark ? 0xFF1D202A : 0xFFF3F4F6);
+            canvas.drawRoundRect(cardRect, cardRadius, cardRadius, paint);
 
-            float r = 13.5f * d;
-            float step = 18f * d;
+            float r = Math.min(h * 0.32f, 14f * density);
+            float step = r * 1.15f;
             float totalW = r * 2f + step * 3f;
-            float startX = card.centerX() - totalW * 0.5f + r;
-            float cy = card.centerY();
+            float startX = (w - totalW) * 0.5f + r;
+            float cy = h * 0.5f;
 
-            for (int i = 0; i < 4; i++) {
-                float cx = startX + i * step;
-                if (custom) {
-                    paint.setStyle(Paint.Style.FILL);
-                    paint.setColor(withAlpha(colors[i % colors.length], 170));
-                    canvas.drawCircle(cx, cy, r - 1f * d, paint);
-                    paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(1.5f * d);
-                    paint.setPathEffect(new DashPathEffect(new float[] {3.5f * d, 2.5f * d}, 0f));
-                    paint.setColor(night ? 0xFFDADCE0 : 0xFF44474E);
+            if (paletteIdx == GboardKeyEffectsSettings.PALETTE_RAINBOW) {
+                int[] sweep = {0xFFFF4D6D, 0xFFFFD166, 0xFF06D6A0, 0xFF118AB2,
+                        0xFF8338EC, 0xFFFF4D6D};
+                for (int i = 0; i < 4; i++) {
+                    float cx = startX + i * step;
+                    paint.setShader(new SweepGradient(cx, cy, sweep, null));
                     canvas.drawCircle(cx, cy, r, paint);
-                    paint.setPathEffect(null);
-                    if (i == 3) {
-                        textPaint.setColor(Color.WHITE);
-                        Paint.FontMetrics fm = textPaint.getFontMetrics();
-                        canvas.drawText("\u270E", cx, cy - (fm.ascent + fm.descent) * 0.5f, textPaint);
-                    }
-                } else if (rainbow) {
-                    paint.setStyle(Paint.Style.FILL);
-                    paint.setShader(new SweepGradient(cx, cy,
-                            new int[] {0xFFFF4081, 0xFFFFEA00, 0xFF00E676, 0xFF00B0FF, 0xFFE040FB, 0xFFFF4081},
-                            null));
-                    canvas.drawCircle(cx, cy, r, paint);
-                    paint.setShader(null);
-                } else {
-                    paint.setStyle(Paint.Style.FILL);
-                    paint.setColor(colors[i % colors.length]);
+                }
+                paint.setShader(null);
+            } else if (paletteIdx == GboardKeyEffectsSettings.PALETTE_CUSTOM) {
+                int[] custom = GboardKeyEffectsSettings.parseCustomColors(
+                        GboardKeyEffectsSettings.getCustomColorsRaw(getContext()));
+                dashPaint.setColor(dark ? 0xFFD1D5DB : 0xFF6B7280);
+                for (int i = 0; i < 4; i++) {
+                    float cx = startX + i * step;
+                    paint.setColor((custom[i] & 0x00FFFFFF) | 0xB8000000);
+                    canvas.drawCircle(cx, cy, r - 1f * density, paint);
+                    canvas.drawCircle(cx, cy, r, dashPaint);
+                }
+                float lastCx = startX + 3 * step;
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(1.8f * density);
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setColor(0xFFFFFFFF);
+                canvas.drawLine(lastCx - 4f * density, cy + 4f * density,
+                        lastCx + 4f * density, cy - 4f * density, paint);
+                paint.setStyle(Paint.Style.FILL);
+            } else {
+                int[] stops = GboardKeyEffectsSettings.resolvePaletteColors(getContext(), paletteIdx);
+                for (int i = 0; i < 4; i++) {
+                    float cx = startX + i * step;
+                    paint.setColor(stops[i % stops.length]);
                     canvas.drawCircle(cx, cy, r, paint);
                 }
             }
 
             if (selected) {
+                paint.setShader(null);
                 paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(2.2f * d);
+                paint.setStrokeWidth(2.2f * density);
                 paint.setColor(ACCENT_PURPLE);
-                canvas.drawRoundRect(card, 14 * d, 14 * d, paint);
+                canvas.drawRoundRect(cardRect, cardRadius, cardRadius, paint);
+                paint.setStyle(Paint.Style.FILL);
             }
         }
     }
 
-    private static boolean isNightMode(Context ctx) {
-        int ui = ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-        return ui == Configuration.UI_MODE_NIGHT_YES;
-    }
+    /** Clickable circular color slot inside the visual HSV 4-color picker dialog. */
+    private static final class ColorSlotView extends View {
+        private int color;
+        private boolean selected;
+        private final float density;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    private static int withAlpha(int color, int alpha) {
-        return (color & 0x00FFFFFF) | (Math.max(0, Math.min(255, alpha)) << 24);
-    }
+        ColorSlotView(Context context, int color, boolean selected) {
+            super(context);
+            this.color = color;
+            this.selected = selected;
+            this.density = context.getResources().getDisplayMetrics().density;
+        }
 
-    private static int dp(Context context, float value) {
-        return Math.round(TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP, value, context.getResources().getDisplayMetrics()));
-    }
+        void setColorAndSelected(int color, boolean selected) {
+            this.color = color;
+            this.selected = selected;
+            invalidate();
+        }
 
-    private static String text(Context ctx, int resId) {
-        return GboardSettingsText.get(ctx, resId);
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float cx = getWidth() * 0.5f;
+            float cy = getHeight() * 0.5f;
+            float r = Math.min(cx, cy) - 4f * density;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(color);
+            canvas.drawCircle(cx, cy, r, paint);
+            if (selected) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(3f * density);
+                paint.setColor(ACCENT_PURPLE);
+                canvas.drawCircle(cx, cy, r + 2.5f * density, paint);
+            }
+        }
     }
 }

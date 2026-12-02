@@ -9,10 +9,13 @@ import java.util.Map;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesSettings;
 
 /**
- * Persistent settings for Keys Cafe-style 3-layer Key Press Effects
- * (Master toggle + Keyboard effect + Key color + Key motion + 4-color palettes + custom 4 colors)
- * and Standalone Custom Key Sounds (master toggle with auto-mute of stock Gboard sound,
- * volume slider, imported .zip pack).
+ * Persistent settings for Keys Cafe-style 3-layer Key Press Effects:
+ * - Master ON/OFF toggle
+ * - Layer 1: Keyboard underlay effect (8 Keys Cafe styles + Off, rendered UNDER keys)
+ * - Layer 2: Key color effect (6 Keys Cafe styles + Off, rendered ON keycap UNDER letter)
+ * - Layer 3: Key motion effect (5 Keys Cafe styles + Off, GPU transform on SoftKeyView)
+ * - 4-color palettes (Rainbow + 8 presets + Custom 4 colors via visual HSV picker)
+ * - Standalone Custom Key Sounds (auto-mutes stock Gboard keypress sound, volume, .zip packs)
  */
 public final class GboardKeyEffectsSettings {
     // Visual effects master toggle + 3 independent layers
@@ -30,26 +33,33 @@ public final class GboardKeyEffectsSettings {
     public static final String PREF_CUSTOM_SOUND_VOLUME = "pref_custom_key_sounds_volume";
     public static final String PREF_SAVED_STOCK_SOUND = "pref_custom_key_sounds_saved_stock";
 
-    // Layer 1: Keyboard background effect
+    // Layer 1: Keyboard underlay effect (rendered UNDER the key grid, matching Keys Cafe)
     public static final int EFFECT_OFF = 0;
-    public static final int EFFECT_WATERCOLOR = 1;
-    public static final int EFFECT_COLOR_WAVE = 2;
-    public static final int EFFECT_SPLASH = 3;
-    public static final int EFFECT_NEON_GLOW = 4;
-    public static final int EFFECT_SPARKLES = 5;
+    public static final int EFFECT_SPLASH = 1;
+    public static final int EFFECT_BUBBLES = 2;
+    public static final int EFFECT_WATERCOLOR = 3;
+    public static final int EFFECT_SOFT_HALO = 4;
+    public static final int EFFECT_WATERCOLOR_WAVE = 5;
+    public static final int EFFECT_COLOR_WAVE = 6;
+    public static final int EFFECT_COLOR_SWEEP = 7;
+    public static final int EFFECT_BLOSSOM = 8;
 
-    // Layer 2: Pressed keycap color highlight
+    // Layer 2: Keycap color effect (rendered ON keycap UNDER letter, matching Keys Cafe's 6 styles)
     public static final int KEY_COLOR_OFF = 0;
-    public static final int KEY_COLOR_SOLID = 1;
-    public static final int KEY_COLOR_GRADIENT = 2;
-    public static final int KEY_COLOR_BORDER = 3;
+    public static final int KEY_COLOR_PAW = 1;
+    public static final int KEY_COLOR_SOLID = 2;
+    public static final int KEY_COLOR_WATERCOLOR = 3;
+    public static final int KEY_COLOR_INK_DROP = 4;
+    public static final int KEY_COLOR_GRADIENT = 5;
+    public static final int KEY_COLOR_BORDER = 6;
 
-    // Layer 3: Pressed keycap motion
+    // Layer 3: Keycap motion effect (matching Keys Cafe's 5 motion animations)
     public static final int KEY_MOTION_OFF = 0;
-    public static final int KEY_MOTION_SHRINK = 1;
-    public static final int KEY_MOTION_GROW = 2;
-    public static final int KEY_MOTION_TILT = 3;
-    public static final int KEY_MOTION_BOUNCE = 4;
+    public static final int KEY_MOTION_TILT = 1;
+    public static final int KEY_MOTION_SLIDE = 2;
+    public static final int KEY_MOTION_SHRINK = 3;
+    public static final int KEY_MOTION_GROW = 4;
+    public static final int KEY_MOTION_BOUNCE = 5;
 
     // 4-color palettes (matching Keys Cafe's Select color dialog + Custom 4 colors)
     public static final int PALETTE_RAINBOW = 0;
@@ -63,8 +73,7 @@ public final class GboardKeyEffectsSettings {
     public static final int PALETTE_EMERALD_ICE = 8;
     public static final int PALETTE_CUSTOM = 9;
 
-    // Default to Keys Cafe's signature combo (Watercolor + Solid key color + Shrink + Rainbow)
-    // so enabling the Master Switch immediately produces the iconic Keys Cafe look!
+    // Default to Keys Cafe's iconic combo (Watercolor cloud + Solid key color + Shrink + Rainbow)
     public static final boolean DEFAULT_EFFECTS_MASTER_ENABLED = false;
     public static final int DEFAULT_EFFECT_MODE = EFFECT_WATERCOLOR;
     public static final int DEFAULT_KEY_COLOR_MODE = KEY_COLOR_SOLID;
@@ -110,11 +119,11 @@ public final class GboardKeyEffectsSettings {
 
     public static int getEffectMode(Context context) {
         return clamp(readInt(context, PREF_EFFECT_MODE, DEFAULT_EFFECT_MODE),
-                EFFECT_OFF, EFFECT_SPARKLES);
+                EFFECT_OFF, EFFECT_BLOSSOM);
     }
 
     public static boolean writeEffectMode(Context context, int mode) {
-        return writeInt(context, PREF_EFFECT_MODE, clamp(mode, EFFECT_OFF, EFFECT_SPARKLES));
+        return writeInt(context, PREF_EFFECT_MODE, clamp(mode, EFFECT_OFF, EFFECT_BLOSSOM));
     }
 
     public static int getKeyColorMode(Context context) {
@@ -220,11 +229,6 @@ public final class GboardKeyEffectsSettings {
         return readBoolean(context, PREF_CUSTOM_SOUND_ENABLED, DEFAULT_CUSTOM_SOUND_ENABLED);
     }
 
-    /**
-     * Enables/disables custom key sounds and automatically mutes Gboard's stock keypress sound
-     * (in both Device-Protected and Credential-Encrypted stock preferences, covering
-     * "enable_sound_on_keypress" and "sound_on_keypress") so stock and custom sounds never double.
-     */
     public static boolean writeCustomSoundEnabled(Context context, boolean enabled) {
         boolean ok = writeBoolean(context, PREF_CUSTOM_SOUND_ENABLED, enabled);
         syncStockGboardSound(context, enabled);
@@ -248,120 +252,128 @@ public final class GboardKeyEffectsSettings {
             if (customEnabled) {
                 boolean wasOn = false;
                 SharedPreferences.Editor ed = stock.edit();
-                for (Map.Entry<String, ?> entry : stock.getAll().entrySet()) {
-                    String k = entry.getKey();
-                    if (k == null || !(entry.getValue() instanceof Boolean b)) {
-                        continue;
-                    }
-                    String low = k.toLowerCase(Locale.ROOT);
-                    if (low.contains("sound") && (low.contains("keypress") || low.contains("key_press"))) {
-                        if (b) wasOn = true;
-                        ed.putBoolean(k, false);
+                Map<String, ?> all = stock.getAll();
+                if (all != null) {
+                    for (Map.Entry<String, ?> e : all.entrySet()) {
+                        String k = e.getKey();
+                        Object v = e.getValue();
+                        if (k != null && v instanceof Boolean) {
+                            String low = k.toLowerCase(Locale.ROOT);
+                            if (low.contains("sound") && (low.contains("key") || low.contains("press")
+                                    || low.contains("tap") || low.equals("enable_sound_on_keypress"))) {
+                                if (Boolean.TRUE.equals(v)) {
+                                    wasOn = true;
+                                }
+                                ed.putBoolean(k, false);
+                            }
+                        }
                     }
                 }
                 ed.putBoolean("enable_sound_on_keypress", false);
                 ed.putBoolean("sound_on_keypress", false);
-                ed.commit();
+                ed.apply();
                 writeBoolean(context, PREF_SAVED_STOCK_SOUND, wasOn);
             } else {
                 boolean restore = readBoolean(context, PREF_SAVED_STOCK_SOUND, false);
                 if (restore) {
-                    SharedPreferences.Editor ed = stock.edit();
-                    for (Map.Entry<String, ?> entry : stock.getAll().entrySet()) {
-                        String k = entry.getKey();
-                        if (k == null || !(entry.getValue() instanceof Boolean)) {
-                            continue;
-                        }
-                        String low = k.toLowerCase(Locale.ROOT);
-                        if (low.contains("sound") && (low.contains("keypress") || low.contains("key_press"))) {
-                            ed.putBoolean(k, true);
-                        }
-                    }
-                    ed.putBoolean("enable_sound_on_keypress", true);
-                    ed.commit();
+                    stock.edit()
+                            .putBoolean("enable_sound_on_keypress", true)
+                            .putBoolean("sound_on_keypress", true)
+                            .apply();
                 }
             }
         } catch (Throwable ignored) {
         }
     }
 
-    public static String getActiveSoundPack(Context context) {
+    public static String getCustomSoundPack(Context context) {
         String pack = readString(context, PREF_CUSTOM_SOUND_PACK, "");
         return pack == null ? "" : pack.trim();
     }
 
-    public static boolean writeActiveSoundPack(Context context, String packName) {
+    public static boolean writeCustomSoundPack(Context context, String packName) {
         return writeString(context, PREF_CUSTOM_SOUND_PACK, packName == null ? "" : packName.trim());
     }
 
     public static int getCustomSoundVolume(Context context) {
-        return clamp(readInt(context, PREF_CUSTOM_SOUND_VOLUME, DEFAULT_CUSTOM_SOUND_VOLUME),
-                10, 100);
+        return clamp(readInt(context, PREF_CUSTOM_SOUND_VOLUME, DEFAULT_CUSTOM_SOUND_VOLUME), 10, 100);
     }
 
     public static boolean writeCustomSoundVolume(Context context, int volume) {
         return writeInt(context, PREF_CUSTOM_SOUND_VOLUME, clamp(volume, 10, 100));
     }
 
-    private static int readInt(Context context, String key, int def) {
-        return GboardPatchesSettings.readRuntimeSetting(
-                context,
-                prefs -> {
-                    Object raw = prefs.getAll().get(key);
-                    if (raw instanceof Integer i) return i;
-                    if (raw instanceof Number n) return n.intValue();
-                    if (raw instanceof String s) {
-                        try { return Integer.parseInt(s); } catch (NumberFormatException ignored) {}
-                    }
-                    return def;
-                },
-                def);
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
     }
 
-    private static boolean readBoolean(Context context, String key, boolean def) {
-        return GboardPatchesSettings.readRuntimeSetting(
-                context,
-                prefs -> {
-                    Object raw = prefs.getAll().get(key);
-                    if (raw instanceof Boolean b) return b;
-                    if (raw instanceof String s) {
-                        if ("true".equalsIgnoreCase(s)) return true;
-                        if ("false".equalsIgnoreCase(s)) return false;
-                    }
-                    return def;
-                },
-                def);
-    }
-
-    private static String readString(Context context, String key, String def) {
-        return GboardPatchesSettings.readRuntimeSetting(
-                context,
-                prefs -> {
-                    Object raw = prefs.getAll().get(key);
-                    return raw instanceof String s ? s : def;
-                },
-                def);
-    }
-
-    private static boolean writeInt(Context context, String key, int value) {
-        SharedPreferences prefs = GboardPatchesSettings.openPreferences(
-                context, GboardPatchesSettings.PREF_FILE);
-        return prefs != null && prefs.edit().putInt(key, value).commit();
+    private static boolean readBoolean(Context context, String key, boolean fallback) {
+        if (context == null) return fallback;
+        try {
+            Object v = GboardPatchesSettings.readRuntimeSetting(context, key, fallback);
+            if (v instanceof Boolean b) return b;
+        } catch (Throwable ignored) {
+        }
+        return fallback;
     }
 
     private static boolean writeBoolean(Context context, String key, boolean value) {
-        SharedPreferences prefs = GboardPatchesSettings.openPreferences(
-                context, GboardPatchesSettings.PREF_FILE);
-        return prefs != null && prefs.edit().putBoolean(key, value).commit();
+        if (context == null) return false;
+        try {
+            SharedPreferences prefs = GboardPatchesSettings.openPreferences(
+                    context, GboardPatchesSettings.PREF_FILE);
+            if (prefs == null) return false;
+            prefs.edit().putBoolean(key, value).apply();
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static int readInt(Context context, String key, int fallback) {
+        if (context == null) return fallback;
+        try {
+            Object v = GboardPatchesSettings.readRuntimeSetting(context, key, fallback);
+            if (v instanceof Integer i) return i;
+            if (v instanceof Number n) return n.intValue();
+        } catch (Throwable ignored) {
+        }
+        return fallback;
+    }
+
+    private static boolean writeInt(Context context, String key, int value) {
+        if (context == null) return false;
+        try {
+            SharedPreferences prefs = GboardPatchesSettings.openPreferences(
+                    context, GboardPatchesSettings.PREF_FILE);
+            if (prefs == null) return false;
+            prefs.edit().putInt(key, value).apply();
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static String readString(Context context, String key, String fallback) {
+        if (context == null) return fallback;
+        try {
+            Object v = GboardPatchesSettings.readRuntimeSetting(context, key, fallback);
+            if (v instanceof String s) return s;
+        } catch (Throwable ignored) {
+        }
+        return fallback;
     }
 
     private static boolean writeString(Context context, String key, String value) {
-        SharedPreferences prefs = GboardPatchesSettings.openPreferences(
-                context, GboardPatchesSettings.PREF_FILE);
-        return prefs != null && prefs.edit().putString(key, value).commit();
-    }
-
-    private static int clamp(int value, int min, int max) {
-        return Math.max(min, Math.min(max, value));
+        if (context == null) return false;
+        try {
+            SharedPreferences prefs = GboardPatchesSettings.openPreferences(
+                    context, GboardPatchesSettings.PREF_FILE);
+            if (prefs == null) return false;
+            prefs.edit().putString(key, value).apply();
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 }

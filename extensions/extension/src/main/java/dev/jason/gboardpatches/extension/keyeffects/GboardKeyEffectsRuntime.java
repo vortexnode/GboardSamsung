@@ -1,8 +1,7 @@
 package dev.jason.gboardpatches.extension.keyeffects;
 
 import android.app.Dialog;
-import android.content.Context;
-import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.inputmethodservice.InputMethodService;
 import android.view.ActionMode;
 import android.view.KeyEvent;
@@ -12,26 +11,33 @@ import android.view.MotionEvent;
 import android.view.SearchEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.animation.OvershootInterpolator;
-import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.TextView;
 
 import java.lang.ref.WeakReference;
 import java.util.Locale;
 
 /**
  * Observes IME window touch-down events without consuming or interfering with Gboard's input
- * pipeline, driving Keys Cafe-style 3-layer visual effects (gated by Master Toggle) with
- * pixel-accurate inner keycap bounds, and imported custom key sounds (key / back / function).
+ * pipeline, driving Keys Cafe-style 3-layer visual effects with true Keys Cafe Z-order:
+ *  - Layer 1 (Keyboard): GboardKeyEffectsBackgroundDrawable attached to SoftKeyboardView's
+ *    background so all 8 Keyboard effects render UNDERNEATH the key grid.
+ *  - Layer 2 (Key Color): GboardKeyCapEffectDrawable attached to the pressed SoftKeyView's
+ *    background so all 6 Key Color effects render ON the keycap UNDER the crisp key label,
+ *    moving in 100% lockstep with Key Motion.
+ *  - Layer 3 (Key Motion): GPU view transforms (Tilt, Slide, Shrink, Grow, Bounce) on SoftKeyView.
+ *  - Standalone Custom Key Sounds (key / backspace / function).
  */
 public final class GboardKeyEffectsRuntime {
     private static final OvershootInterpolator SPRING_OUT = new OvershootInterpolator(2.2f);
     private static volatile WeakReference<InputMethodService> serviceRef = new WeakReference<>(null);
-    private static volatile WeakReference<GboardKeyEffectsOverlayView> overlayRef =
-            new WeakReference<>(null);
     private static volatile WeakReference<ViewGroup> hostRef = new WeakReference<>(null);
+    private static int keyColorStep = 0;
 
     private GboardKeyEffectsRuntime() {
     }
@@ -88,49 +94,53 @@ public final class GboardKeyEffectsRuntime {
 
             View hitKey = findKeyViewAt(host, rawX, rawY);
 
-            // 1. Custom Key Sound (distinguishing key / backspace / function)
+            // 1. Standalone Custom Key Sound (key / backspace / function)
             if (soundOn) {
                 int role = classifySoundRole(hitKey, host);
                 GboardKeySoundsEngine.play(ims, role);
             }
 
-            // 2. Layer 3: Key Motion (animate actual SoftKeyView via GPU transform)
+            if (!effectsOn) {
+                return;
+            }
+
+            int palette = GboardKeyEffectsSettings.getEffectPalette(ims);
+            int intensity = GboardKeyEffectsSettings.getEffectIntensity(ims);
+
+            // 2. Layer 3: Key Motion (5 Keys Cafe GPU transforms on SoftKeyView)
             if (keyMotionMode != GboardKeyEffectsSettings.KEY_MOTION_OFF && hitKey != null) {
                 animateKeyMotion(hitKey, keyMotionMode);
             }
 
-            // 3. Layers 1 & 2: Keyboard background effect + pixel-accurate keycap highlight
-            if (bgMode != GboardKeyEffectsSettings.EFFECT_OFF
-                    || keyColorMode != GboardKeyEffectsSettings.KEY_COLOR_OFF) {
-                Dialog dialog = ims.getWindow();
-                View decor = (dialog != null && dialog.getWindow() != null)
-                        ? dialog.getWindow().getDecorView() : null;
-                if (decor instanceof FrameLayout decorFrame) {
-                    GboardKeyEffectsOverlayView overlay = ensureOverlay(decorFrame, ims);
-                    if (overlay != null) {
-                        int[] decorLoc = new int[2];
-                        decorFrame.getLocationOnScreen(decorLoc);
-                        int clipLeft = hostLoc[0] - decorLoc[0];
-                        int clipTop = hostLoc[1] - decorLoc[1];
-                        overlay.setClipBoundsRect(
-                                clipLeft, clipTop,
-                                clipLeft + host.getWidth(), clipTop + host.getHeight());
-
-                        float ox = rawX - decorLoc[0];
-                        float oy = rawY - decorLoc[1];
-                        RectF keyBounds = null;
-                        if (hitKey != null) {
-                            keyBounds = resolveInnerKeycapRect(
-                                    hitKey, decorLoc, ims.getResources().getDisplayMetrics().density);
-                            if (keyBounds != null) {
-                                ox = keyBounds.centerX();
-                                oy = keyBounds.centerY();
-                            }
-                        }
-                        int palette = GboardKeyEffectsSettings.getEffectPalette(ims);
-                        int intensity = GboardKeyEffectsSettings.getEffectIntensity(ims);
-                        overlay.spawn(ox, oy, keyBounds, bgMode, keyColorMode, palette, intensity);
+            // 3. Layer 1: Keyboard Underlay Effect (drawn UNDERNEATH all keys on SoftKeyboardView bg)
+            if (bgMode != GboardKeyEffectsSettings.EFFECT_OFF) {
+                View bgTarget = resolveKeyboardGridContainer(hitKey, host);
+                if (bgTarget != null && bgTarget.getWidth() > 0 && bgTarget.getHeight() > 0) {
+                    GboardKeyEffectsBackgroundDrawable bgDrawable = ensureBackgroundDrawable(bgTarget);
+                    int[] bgLoc = new int[2];
+                    bgTarget.getLocationOnScreen(bgLoc);
+                    float lx = rawX - bgLoc[0];
+                    float ly = rawY - bgLoc[1];
+                    if (hitKey != null) {
+                        int[] kLoc = new int[2];
+                        hitKey.getLocationOnScreen(kLoc);
+                        lx = (kLoc[0] - bgLoc[0]) + hitKey.getWidth() * 0.5f;
+                        ly = (kLoc[1] - bgLoc[1]) + hitKey.getHeight() * 0.5f;
                     }
+                    bgDrawable.spawn(lx, ly, bgMode, palette, intensity);
+                }
+            }
+
+            // 4. Layer 2: Key Color Effect (drawn ON the keycap, UNDER the crisp letter)
+            if (keyColorMode != GboardKeyEffectsSettings.KEY_COLOR_OFF && hitKey != null) {
+                KeyCapTarget target = resolveKeycapTarget(hitKey);
+                if (target != null && target.view != null) {
+                    GboardKeyCapEffectDrawable capDrawable =
+                            ensureKeyCapDrawable(target.view, target.isInnerChild);
+                    int step = keyColorStep++;
+                    int c1 = GboardKeyEffectsBackgroundDrawable.pickColor(ims, palette, step);
+                    int c2 = GboardKeyEffectsBackgroundDrawable.pickColor(ims, palette, step + 1);
+                    capDrawable.trigger(keyColorMode, c1, c2, intensity);
                 }
             }
         } catch (Throwable ignored) {
@@ -138,48 +148,79 @@ public final class GboardKeyEffectsRuntime {
     }
 
     /**
-     * Computes pixel-accurate visual keycap bounds inside a Gboard SoftKeyView, stripping out
-     * SoftKeyView's outer touch-padding / row margins so highlights NEVER bleed across rows.
+     * Walks up from the pressed SoftKeyView to the SoftKeyboardView (the direct grid surface
+     * holding all key rows), so setting our background drawable draws UNDER all SoftKeyViews
+     * and ABOVE the keyboard panel's base background (theme / AMOLED / Frosted Glass).
      */
-    private static RectF resolveInnerKeycapRect(View softKeyView, int[] decorLoc, float density) {
-        int[] kLoc = new int[2];
-        softKeyView.getLocationOnScreen(kLoc);
-        float left = kLoc[0] - decorLoc[0] + softKeyView.getPaddingLeft();
-        float top = kLoc[1] - decorLoc[1] + softKeyView.getPaddingTop();
-        float right = kLoc[0] - decorLoc[0] + softKeyView.getWidth() - softKeyView.getPaddingRight();
-        float bottom = kLoc[1] - decorLoc[1] + softKeyView.getHeight() - softKeyView.getPaddingBottom();
+    private static View resolveKeyboardGridContainer(View hitKey, ViewGroup host) {
+        if (hitKey != null) {
+            ViewParent p = hitKey.getParent();
+            View best = null;
+            int depth = 0;
+            while (p instanceof View v && depth < 10) {
+                String cls = v.getClass().getSimpleName();
+                if (cls != null && (cls.contains("SoftKeyboardView")
+                        || cls.contains("KeyboardView")
+                        || cls.contains("KeyboardHolder"))) {
+                    best = v;
+                    if (cls.contains("SoftKeyboardView")) {
+                        return v;
+                    }
+                }
+                if (v == host) {
+                    break;
+                }
+                p = v.getParent();
+                depth++;
+            }
+            if (best != null) {
+                return best;
+            }
+            if (hitKey.getParent() instanceof View parentView) {
+                return parentView;
+            }
+        }
+        return host;
+    }
 
-        // Check if there is an inner child background container smaller than SoftKeyView
+    private static GboardKeyEffectsBackgroundDrawable ensureBackgroundDrawable(View target) {
+        Drawable existing = target.getBackground();
+        if (existing instanceof GboardKeyEffectsBackgroundDrawable bg) {
+            return bg;
+        }
+        GboardKeyEffectsBackgroundDrawable wrapped =
+                new GboardKeyEffectsBackgroundDrawable(existing, target);
+        target.setBackground(wrapped);
+        return wrapped;
+    }
+
+    private static KeyCapTarget resolveKeycapTarget(View softKeyView) {
+        if (softKeyView == null) return null;
+        // Prefer an inner dedicated background child if Gboard separates keycap bg from touch box
         if (softKeyView instanceof ViewGroup group) {
             for (int i = 0; i < group.getChildCount(); i++) {
                 View child = group.getChildAt(i);
-                if (child.getVisibility() == View.VISIBLE && child.getBackground() != null
-                        && child.getWidth() > 0 && child.getHeight() > 0
-                        && child.getHeight() < softKeyView.getHeight()) {
-                    int[] cLoc = new int[2];
-                    child.getLocationOnScreen(cLoc);
-                    return new RectF(
-                            cLoc[0] - decorLoc[0],
-                            cLoc[1] - decorLoc[1],
-                            cLoc[0] - decorLoc[0] + child.getWidth(),
-                            cLoc[1] - decorLoc[1] + child.getHeight());
+                if (child.getVisibility() == View.VISIBLE
+                        && !(child instanceof TextView)
+                        && !(child instanceof ImageView)
+                        && child.getBackground() != null
+                        && child.getWidth() > 0 && child.getHeight() > 0) {
+                    return new KeyCapTarget(child, true);
                 }
             }
         }
+        return new KeyCapTarget(softKeyView, false);
+    }
 
-        // Standard Gboard SoftKeyView visual keycap inset (prevents tall overlap into adjacent rows)
-        float w = right - left;
-        float h = bottom - top;
-        float insetX = Math.min(w * 0.10f, 3.0f * density);
-        float insetY = Math.min(h * 0.14f, 6.0f * density);
-        if (w > h * 2.2f) {
-            // Spacebar has extra bottom touch area
-            insetY = Math.min(h * 0.18f, 7.5f * density);
+    private static GboardKeyCapEffectDrawable ensureKeyCapDrawable(View target, boolean isInnerChild) {
+        Drawable existing = target.getBackground();
+        if (existing instanceof GboardKeyCapEffectDrawable cap) {
+            return cap;
         }
-        if (right - left <= insetX * 2f || bottom - top <= insetY * 2f) {
-            return new RectF(left, top, right, bottom);
-        }
-        return new RectF(left + insetX, top + insetY, right - insetX, bottom - insetY);
+        GboardKeyCapEffectDrawable wrapped =
+                new GboardKeyCapEffectDrawable(existing, target, isInnerChild);
+        target.setBackground(wrapped);
+        return wrapped;
     }
 
     private static void animateKeyMotion(View keyView, int mode) {
@@ -189,31 +230,11 @@ public final class GboardKeyEffectsRuntime {
             keyView.setPivotX(keyView.getWidth() * 0.5f);
             keyView.setPivotY(keyView.getHeight() * 0.5f);
             switch (mode) {
-                case GboardKeyEffectsSettings.KEY_MOTION_SHRINK:
-                    keyView.setScaleX(0.84f);
-                    keyView.setScaleY(0.84f);
-                    keyView.animate()
-                            .scaleX(1f)
-                            .scaleY(1f)
-                            .setDuration(220L)
-                            .setInterpolator(SPRING_OUT)
-                            .start();
-                    break;
-                case GboardKeyEffectsSettings.KEY_MOTION_GROW:
-                    keyView.setScaleX(1.15f);
-                    keyView.setScaleY(1.15f);
-                    keyView.animate()
-                            .scaleX(1f)
-                            .scaleY(1f)
-                            .setDuration(220L)
-                            .setInterpolator(SPRING_OUT)
-                            .start();
-                    break;
-                case GboardKeyEffectsSettings.KEY_MOTION_TILT:
-                    float angle = (Math.random() < 0.5) ? -9f : 9f;
+                case GboardKeyEffectsSettings.KEY_MOTION_TILT: {
+                    float angle = (Math.random() < 0.5) ? -10f : 10f;
                     keyView.setRotation(angle);
-                    keyView.setScaleX(0.94f);
-                    keyView.setScaleY(0.94f);
+                    keyView.setScaleX(0.95f);
+                    keyView.setScaleY(0.95f);
                     keyView.animate()
                             .rotation(0f)
                             .scaleX(1f)
@@ -222,10 +243,41 @@ public final class GboardKeyEffectsRuntime {
                             .setInterpolator(SPRING_OUT)
                             .start();
                     break;
+                }
+                case GboardKeyEffectsSettings.KEY_MOTION_SLIDE: {
+                    float shift = ((Math.random() < 0.5) ? -1f : 1f) * 5.5f * density;
+                    keyView.setTranslationX(shift);
+                    keyView.animate()
+                            .translationX(0f)
+                            .setDuration(220L)
+                            .setInterpolator(SPRING_OUT)
+                            .start();
+                    break;
+                }
+                case GboardKeyEffectsSettings.KEY_MOTION_SHRINK:
+                    keyView.setScaleX(0.82f);
+                    keyView.setScaleY(0.82f);
+                    keyView.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setDuration(220L)
+                            .setInterpolator(SPRING_OUT)
+                            .start();
+                    break;
+                case GboardKeyEffectsSettings.KEY_MOTION_GROW:
+                    keyView.setScaleX(1.16f);
+                    keyView.setScaleY(1.16f);
+                    keyView.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setDuration(220L)
+                            .setInterpolator(SPRING_OUT)
+                            .start();
+                    break;
                 case GboardKeyEffectsSettings.KEY_MOTION_BOUNCE:
-                    keyView.setTranslationY(-7f * density);
-                    keyView.setScaleX(1.06f);
-                    keyView.setScaleY(1.06f);
+                    keyView.setTranslationY(-7.5f * density);
+                    keyView.setScaleX(1.05f);
+                    keyView.setScaleY(1.05f);
                     keyView.animate()
                             .translationY(0f)
                             .scaleX(1f)
@@ -268,7 +320,6 @@ public final class GboardKeyEffectsRuntime {
 
     private static View findKeyViewAt(View root, float rawX, float rawY) {
         if (root == null || root.getVisibility() != View.VISIBLE) return null;
-        if (GboardKeyEffectsOverlayView.OVERLAY_TAG.equals(root.getTag())) return null;
         int[] loc = new int[2];
         root.getLocationOnScreen(loc);
         int w = root.getWidth();
@@ -331,28 +382,14 @@ public final class GboardKeyEffectsRuntime {
         return null;
     }
 
-    private static GboardKeyEffectsOverlayView ensureOverlay(FrameLayout host, Context context) {
-        GboardKeyEffectsOverlayView existing = overlayRef.get();
-        if (existing != null && existing.getParent() == host) {
-            existing.bringToFront();
-            return existing;
+    private static final class KeyCapTarget {
+        final View view;
+        final boolean isInnerChild;
+
+        KeyCapTarget(View view, boolean isInnerChild) {
+            this.view = view;
+            this.isInnerChild = isInnerChild;
         }
-        for (int i = 0; i < host.getChildCount(); i++) {
-            View child = host.getChildAt(i);
-            if (child instanceof GboardKeyEffectsOverlayView ov) {
-                overlayRef = new WeakReference<>(ov);
-                ov.bringToFront();
-                return ov;
-            }
-        }
-        GboardKeyEffectsOverlayView overlay = new GboardKeyEffectsOverlayView(context);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT);
-        host.addView(overlay, lp);
-        overlay.bringToFront();
-        overlayRef = new WeakReference<>(overlay);
-        return overlay;
     }
 
     private static final class ObservingWindowCallback implements Window.Callback {
