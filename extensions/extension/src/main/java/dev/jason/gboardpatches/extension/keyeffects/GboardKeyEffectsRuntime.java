@@ -22,6 +22,8 @@ import android.widget.TextView;
 import java.lang.ref.WeakReference;
 import java.util.Locale;
 
+import dev.jason.gboardpatches.extension.toolbarroundchips.GboardSmoothSuggestionsRuntime;
+
 /**
  * Observes IME window touch-down events without consuming or interfering with Gboard's input
  * pipeline, driving Keys Cafe-style 3-layer visual effects with true Keys Cafe Z-order:
@@ -106,6 +108,15 @@ public final class GboardKeyEffectsRuntime {
 
             int palette = GboardKeyEffectsSettings.getEffectPalette(ims);
             int intensity = GboardKeyEffectsSettings.getEffectIntensity(ims);
+
+            boolean isSuggestionKey = hitKey != null && isHeaderOrSuggestionKey(hitKey);
+            if (isSuggestionKey) {
+                if (keyMotionMode != GboardKeyEffectsSettings.KEY_MOTION_OFF
+                        && GboardKeyEffectsSettings.isMotionOnSuggestionsEnabled(ims)) {
+                    animateKeyMotion(hitKey, keyMotionMode);
+                }
+                return;
+            }
 
             // 2. Layer 3: Key Motion (5 Keys Cafe GPU transforms on SoftKeyView)
             if (keyMotionMode != GboardKeyEffectsSettings.KEY_MOTION_OFF && hitKey != null) {
@@ -324,6 +335,29 @@ public final class GboardKeyEffectsRuntime {
         return GboardKeySoundsEngine.ROLE_KEY;
     }
 
+    private static boolean isHeaderOrSuggestionKey(View view) {
+        if (view == null) return false;
+        if (GboardSmoothSuggestionsRuntime.isCandidateView(view)) {
+            return true;
+        }
+        ViewParent p = view.getParent();
+        for (int depth = 0; depth < 6 && p instanceof View v; depth++) {
+            int id = v.getId();
+            if (id != View.NO_ID && id != 0) {
+                try {
+                    String name = v.getResources().getResourceEntryName(id);
+                    if (name != null && (name.contains("header") || name.contains("candidate")
+                            || name.contains("suggestion"))) {
+                        return true;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            p = v.getParent();
+        }
+        return false;
+    }
+
     private static View findKeyViewAt(View root, float rawX, float rawY) {
         if (root == null || root.getVisibility() != View.VISIBLE) return null;
         int[] loc = new int[2];
@@ -409,11 +443,13 @@ public final class GboardKeyEffectsRuntime {
 
         @Override
         public boolean dispatchTouchEvent(MotionEvent event) {
-            if (event != null && (event.getActionMasked() == MotionEvent.ACTION_DOWN
-                    || event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN)) {
+            boolean isDown = event != null && (event.getActionMasked() == MotionEvent.ACTION_DOWN
+                    || event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN);
+            boolean handled = delegate.dispatchTouchEvent(event);
+            if (isDown) {
                 onTouchDown(imsRef.get(), event);
             }
-            return delegate.dispatchTouchEvent(event);
+            return handled;
         }
 
         @Override public boolean dispatchKeyEvent(KeyEvent event) { return delegate.dispatchKeyEvent(event); }

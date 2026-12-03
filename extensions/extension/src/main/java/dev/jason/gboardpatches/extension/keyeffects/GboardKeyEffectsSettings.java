@@ -28,6 +28,7 @@ public final class GboardKeyEffectsSettings {
     public static final String PREF_KEY_COLOR_PALETTE = "pref_key_effects_key_color_palette";
     public static final String PREF_KEY_COLOR_CUSTOM_COLORS = "pref_key_effects_key_color_custom_colors";
     public static final String PREF_EFFECT_INTENSITY = "pref_key_effects_intensity";
+    public static final String PREF_MOTION_ON_SUGGESTIONS = "pref_key_effects_motion_on_suggestions";
 
     // Standalone Custom Key Sounds
     public static final String PREF_CUSTOM_SOUND_ENABLED = "pref_custom_key_sounds_enabled";
@@ -189,7 +190,7 @@ public final class GboardKeyEffectsSettings {
     }
 
     public static int getKeyColorPalette(Context context) {
-        return clamp(readInt(context, PREF_KEY_COLOR_PALETTE, getEffectPalette(context)),
+        return clamp(readInt(context, PREF_KEY_COLOR_PALETTE, DEFAULT_EFFECT_PALETTE),
                 PALETTE_RAINBOW, PALETTE_CUSTOM);
     }
 
@@ -199,11 +200,16 @@ public final class GboardKeyEffectsSettings {
     }
 
     public static String getKeyColorCustomColorsRaw(Context context) {
-        String raw = readString(context, PREF_KEY_COLOR_CUSTOM_COLORS, "");
-        if (raw == null || raw.trim().isEmpty()) {
-            return getCustomColorsRaw(context);
-        }
-        return raw.trim();
+        String raw = readString(context, PREF_KEY_COLOR_CUSTOM_COLORS, DEFAULT_CUSTOM_COLORS);
+        return (raw == null || raw.trim().isEmpty()) ? DEFAULT_CUSTOM_COLORS : raw.trim();
+    }
+
+    public static boolean isMotionOnSuggestionsEnabled(Context context) {
+        return readBoolean(context, PREF_MOTION_ON_SUGGESTIONS, false);
+    }
+
+    public static boolean writeMotionOnSuggestionsEnabled(Context context, boolean enabled) {
+        return writeBoolean(context, PREF_MOTION_ON_SUGGESTIONS, enabled);
     }
 
     public static boolean writeKeyColorCustomColors(Context context, int[] colors) {

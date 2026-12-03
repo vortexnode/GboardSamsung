@@ -75,6 +75,9 @@ import dev.jason.gboardpatches.patches.gboard.features.spacebargesture.gboardSpa
 import dev.jason.gboardpatches.patches.gboard.features.spacebargesture.gboardSpacebarGestureResourcePatch
 import dev.jason.gboardpatches.patches.gboard.features.longpressquickactions.gboardWhatsAppEnterFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.textshortcuts.gboardTextShortcutsFeatureMarkerPatch
+import dev.jason.gboardpatches.patches.gboard.features.keyeffects.gboardCustomSoundsFeatureMarkerPatch
+import dev.jason.gboardpatches.patches.gboard.features.keyeffects.gboardKeyEffectsFeatureMarkerPatch
+import dev.jason.gboardpatches.patches.gboard.features.toolbarroundchips.gboardHideSuggestionDividersFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.toolbarroundchips.gboardSmoothSuggestionsFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.toolbarroundchips.gboardToolbarRoundChipsFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.toolbarroundchips.gboardToolbarRoundChipsSoftKeyPatch
@@ -325,6 +328,55 @@ val gboardSmoothSuggestionsPatch = gboardPublicResourcePatch(
         gboardPatchesSettingsPatch,
         gboardSmoothSuggestionsFeatureMarkerPatch,
         gboardToolbarRoundChipsSoftKeyPatch,
+    )
+}
+
+@Suppress("unused")
+val gboardHideSuggestionDividersPatch = gboardPublicResourcePatch(
+    featureId = "hide_suggestion_dividers",
+    name = "Hide Suggestion Dividers",
+    description = "Remove vertical divider lines between predicted words in Gboard's top suggestion strip for a cleaner Samsung Keyboard-style look.\n" +
+        "Убирает вертикальные чёрточки между словами в строке прогнозирования Gboard — чистый вид как в клавиатуре Samsung.",
+    default = true,
+) {
+    compatibleWith(COMPATIBILITY_GBOARD)
+
+    dependsOn(
+        gboardPatchesSettingsPatch,
+        gboardHideSuggestionDividersFeatureMarkerPatch,
+        gboardToolbarRoundChipsSoftKeyPatch,
+    )
+}
+
+@Suppress("unused")
+val gboardKeyEffectsPatch = gboardPublicResourcePatch(
+    featureId = "key_press_effects",
+    name = "Key Press Visual Effects",
+    description = "Inspired by Samsung Keys Cafe and faithfully recreated for Gboard as closely as possible: 3-layer visual key press effects (8 underlay effects rendered beneath the key grid, 6 keycap color effects behind crisp letters, and 5 key motion animations) with independent color palettes, a visual 4-color HSV picker, and live-animated studio previews.\n" +
+        "Вдохновлено плагином Samsung Keys Cafe и перенесено на Gboard максимально точно: 3-слойные визуальные эффекты нажатия (8 эффектов подложки под сеткой клавиш, 6 эффектов цвета клавиши под буквой и 5 анимаций движения) с раздельными палитрами, визуальным HSV-пикером на 4 цвета и живым анимированным превью.",
+    default = true,
+) {
+    compatibleWith(COMPATIBILITY_GBOARD)
+
+    dependsOn(
+        gboardPatchesSettingsPatch,
+        gboardKeyEffectsFeatureMarkerPatch,
+    )
+}
+
+@Suppress("unused")
+val gboardCustomSoundsPatch = gboardPublicResourcePatch(
+    featureId = "custom_key_sounds",
+    name = "Custom Key Press Sounds",
+    description = "Inspired by Samsung Keys Cafe: standalone custom key press sound engine with .zip sound pack import (separate key, backspace, and function key roles), a dedicated volume slider, automatic muting of stock Gboard keypress sound, and full Backup & Restore support for imported sound packs.\n" +
+        "Вдохновлено Samsung Keys Cafe: отдельный движок кастомных звуков нажатия с импортом .zip-паков (раздельные звуки обычных клавиш, Backspace и функциональных клавиш), своим ползунком громкости, автоотключением штатного звука Gboard и сохранением звуков в бэкап.",
+    default = true,
+) {
+    compatibleWith(COMPATIBILITY_GBOARD)
+
+    dependsOn(
+        gboardPatchesSettingsPatch,
+        gboardCustomSoundsFeatureMarkerPatch,
     )
 }
 
@@ -845,6 +897,9 @@ object GboardPublishedPatchCatalog {
         gboardToolbarRoundChipsPatch,
         gboardTextShortcutsPatch,
         gboardSmoothSuggestionsPatch,
+        gboardHideSuggestionDividersPatch,
+        gboardKeyEffectsPatch,
+        gboardCustomSoundsPatch,
         gboardWhatsAppEnterKeyPatch,
         gboardCustomAppIconPatch,
         gboardAdvancedVoiceTypingPatch,

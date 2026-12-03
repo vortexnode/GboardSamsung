@@ -130,6 +130,58 @@ public final class GboardSpacebarLanguageNavigator {
         return switchByStep(service, -1, false);
     }
 
+
+    /**
+     * Resolves the live active Gboard keyboard layout language tag directly from Gboard's internal
+     * {@code Lpga.F(context).C() -> Lpev.f()} subtype (falling back to IMMS subtype).
+     */
+    public static String resolveCurrentLanguageTag(InputMethodService service) {
+        if (service == null) {
+            return null;
+        }
+        try {
+            InputMethodManager imm = (InputMethodManager) service.getSystemService(
+                    Context.INPUT_METHOD_SERVICE);
+            InputMethodInfo gboardInfo = findActiveGboardIme(service, imm);
+            ReflectionHandles handles = ReflectionHandles.resolve(service.getClassLoader());
+            if (handles != null) {
+                Object pga = handles.instanceMethod.invoke(null, service);
+                if (pga != null) {
+                    Object entry = handles.currentEntryMethod.invoke(pga);
+                    if (entry != null) {
+                        Object subObj = handles.entrySubtypeMethod.invoke(entry);
+                        if (subObj instanceof InputMethodSubtype sub) {
+                            String tag = extractSubtypeTag(sub);
+                            if (tag != null && !tag.isEmpty()) {
+                                return tag;
+                            }
+                        }
+                    }
+                }
+            }
+            if (imm != null) {
+                InputMethodSubtype sub = imm.getCurrentInputMethodSubtype();
+                String tag = extractSubtypeTag(sub);
+                if (tag != null && !tag.isEmpty()) {
+                    return tag;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static String extractSubtypeTag(InputMethodSubtype sub) {
+        if (sub == null) return null;
+        String tag = sub.getLanguageTag();
+        if (tag != null && !tag.trim().isEmpty()) {
+            return tag.trim();
+        }
+        @SuppressWarnings("deprecation")
+        String legacy = sub.getLocale();
+        return legacy != null && !legacy.trim().isEmpty() ? legacy.trim() : null;
+    }
+
     public static boolean switchByStep(
             InputMethodService service, int step, boolean useRecentOrder) {
         if (step == 0) {

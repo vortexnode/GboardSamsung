@@ -2,17 +2,17 @@ package dev.jason.gboardpatches.extension.toolbarroundchips;
 
 import android.content.Context;
 
-import java.util.Arrays;
 import java.util.Collections;
 
 import dev.jason.gboardpatches.extension.R;
+import dev.jason.gboardpatches.extension.keyeffects.GboardKeyEffectsSettings;
 import dev.jason.gboardpatches.extension.settings.GboardNewSettingsHighlight;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesFeatureAvailability;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesIcons;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsContract;
 import dev.jason.gboardpatches.extension.settings.GboardSettingsText;
 
-/** Top-level Keyboard Layout entry for Smooth suggestion animations and clean Samsung suggestion strip. */
+/** Top-level Keyboard Layout entry for Smooth suggestion animations. */
 public final class GboardSmoothSuggestionsSettingsFeature
         implements GboardPatchesSettingsContract.Feature {
 
@@ -54,19 +54,17 @@ public final class GboardSmoothSuggestionsSettingsFeature
         Context ctx = host.getContext();
         GboardNewSettingsHighlight.markItemViewed(ctx, GboardNewSettingsHighlight.ITEM_SMOOTH_SUGGESTIONS);
         boolean enabled = GboardToolbarRoundChipsSettings.readSmoothSuggestionsEnabled(ctx);
-        boolean hideDividers = GboardToolbarRoundChipsSettings.readHideSuggestionDividersEnabled(ctx);
         GboardPatchesSettingsContract.ToggleRow toggle = new GboardPatchesSettingsContract.ToggleRow(
                 text(ctx, R.string.gboard_patches_smooth_suggestions_title),
                 text(ctx, R.string.gboard_patches_smooth_suggestions_summary),
                 true,
                 enabled,
-                value -> GboardToolbarRoundChipsSettings.writeSmoothSuggestionsEnabled(ctx, value));
-        GboardPatchesSettingsContract.ToggleRow hideDividersToggle = new GboardPatchesSettingsContract.ToggleRow(
-                text(ctx, R.string.gboard_patches_hide_suggestion_dividers_title),
-                text(ctx, R.string.gboard_patches_hide_suggestion_dividers_summary),
-                true,
-                hideDividers,
-                value -> GboardToolbarRoundChipsSettings.writeHideSuggestionDividersEnabled(ctx, value));
+                value -> {
+                    GboardToolbarRoundChipsSettings.writeSmoothSuggestionsEnabled(ctx, value);
+                    if (value) {
+                        GboardKeyEffectsSettings.writeMotionOnSuggestionsEnabled(ctx, false);
+                    }
+                });
         return new GboardPatchesSettingsContract.Screen(
                 text(ctx, R.string.gboard_patches_smooth_suggestions_title),
                 text(ctx, R.string.gboard_patches_header_badge),
@@ -75,7 +73,7 @@ public final class GboardSmoothSuggestionsSettingsFeature
                 Collections.emptyList(),
                 Collections.singletonList(new GboardPatchesSettingsContract.Section(
                         text(ctx, R.string.gboard_patches_smooth_suggestions_title),
-                        Arrays.asList(toggle, hideDividersToggle))));
+                        Collections.singletonList(toggle))));
     }
 
     private static String text(Context context, int resId) {

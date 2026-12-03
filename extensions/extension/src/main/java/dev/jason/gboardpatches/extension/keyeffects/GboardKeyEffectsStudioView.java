@@ -158,6 +158,17 @@ public final class GboardKeyEffectsStudioView {
             int vis = (activeTab == TAB_MOTION) ? View.GONE : View.VISIBLE;
             paletteHeader.setVisibility(vis);
             paletteGridContainer.setVisibility(vis);
+            if (activeTab == TAB_KEYBOARD) {
+                paletteHeader.setText(GboardSettingsText.get(
+                        context, R.string.gboard_patches_key_effects_palette_title)
+                        + " · " + GboardSettingsText.get(
+                        context, R.string.gboard_patches_key_effects_tab_keyboard));
+            } else if (activeTab == TAB_KEY_COLOR) {
+                paletteHeader.setText(GboardSettingsText.get(
+                        context, R.string.gboard_patches_key_effects_palette_title)
+                        + " · " + GboardSettingsText.get(
+                        context, R.string.gboard_patches_key_effects_tab_keycolor));
+            }
         }
 
         private void updateTabStyles() {

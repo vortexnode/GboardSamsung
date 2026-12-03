@@ -7,32 +7,8 @@ import java.util.List;
 
 import dev.jason.gboardpatches.extension.keyeffects.GboardKeyEffectsSettings;
 import dev.jason.gboardpatches.extension.keyeffects.GboardKeySoundsEngine;
-import dev.jason.gboardpatches.extension.longpressquickactions.GboardPunctuationSpaceRuntime;
 
 public final class GboardV420UnitTest {
-
-    @Test
-    public void punctuationSpaceStripsOnlyAfterWordAndSingleSpace() {
-        Assert.assertTrue(GboardPunctuationSpaceRuntime.shouldStripTrailingSpace("слово "));
-        Assert.assertTrue(GboardPunctuationSpaceRuntime.shouldStripTrailingSpace("test "));
-        Assert.assertTrue(GboardPunctuationSpaceRuntime.shouldStripTrailingSpace("123 "));
-        Assert.assertTrue(GboardPunctuationSpaceRuntime.shouldStripTrailingSpace(") "));
-        Assert.assertFalse(GboardPunctuationSpaceRuntime.shouldStripTrailingSpace("слово"));
-        Assert.assertFalse(GboardPunctuationSpaceRuntime.shouldStripTrailingSpace("слово  "));
-        Assert.assertFalse(GboardPunctuationSpaceRuntime.shouldStripTrailingSpace(". "));
-        Assert.assertFalse(GboardPunctuationSpaceRuntime.shouldStripTrailingSpace(", "));
-        Assert.assertFalse(GboardPunctuationSpaceRuntime.shouldStripTrailingSpace(" "));
-        Assert.assertFalse(GboardPunctuationSpaceRuntime.shouldStripTrailingSpace(""));
-
-        Assert.assertTrue(GboardPunctuationSpaceRuntime.isTargetPunctuation(",", 0));
-        Assert.assertTrue(GboardPunctuationSpaceRuntime.isTargetPunctuation(".", 0));
-        Assert.assertTrue(GboardPunctuationSpaceRuntime.isTargetPunctuation("!", 0));
-        Assert.assertTrue(GboardPunctuationSpaceRuntime.isTargetPunctuation("?", 0));
-        Assert.assertTrue(GboardPunctuationSpaceRuntime.isTargetPunctuation(":", 0));
-        Assert.assertTrue(GboardPunctuationSpaceRuntime.isTargetPunctuation(";", 0));
-        Assert.assertFalse(GboardPunctuationSpaceRuntime.isTargetPunctuation("а", 0));
-        Assert.assertFalse(GboardPunctuationSpaceRuntime.isTargetPunctuation(" ", 62));
-    }
 
     @Test
     public void whatsNewResolvesAllMissedReleasesWhenSkippingVersions() {

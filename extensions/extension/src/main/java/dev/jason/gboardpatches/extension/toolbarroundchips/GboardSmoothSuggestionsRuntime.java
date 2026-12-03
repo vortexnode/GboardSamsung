@@ -49,6 +49,11 @@ public final class GboardSmoothSuggestionsRuntime {
             boolean hideDividers = GboardToolbarRoundChipsSettings.isHideSuggestionDividersEnabled(
                     softKeyView.getContext());
             applySuggestionDividerVisibility(softKeyView, hideDividers);
+            softKeyView.post(() -> {
+                try {
+                    applySuggestionDividerVisibility(softKeyView, hideDividers);
+                } catch (Throwable ignored) {}
+            });
 
             if (!GboardToolbarRoundChipsSettings.isSmoothSuggestionsEnabled(softKeyView.getContext())) {
                 resetState(softKeyView);
@@ -94,8 +99,8 @@ public final class GboardSmoothSuggestionsRuntime {
     private static void applySuggestionDividerVisibility(View candidateView, boolean hide) {
         float targetAlpha = hide ? 0f : 1f;
         float density = candidateView.getResources().getDisplayMetrics().density;
-        float maxBarWidthPx = Math.max(4f, 3.5f * density);
-        float minBarHeightPx = 10f * density;
+        float maxBarWidthPx = Math.max(5f, 4.5f * density);
+        float minBarHeightPx = 8f * density;
 
         // 1. Hide divider children inside the candidate view itself
         hideDividerViewsInGroup(candidateView, targetAlpha, maxBarWidthPx, minBarHeightPx, 0);
@@ -166,7 +171,7 @@ public final class GboardSmoothSuggestionsRuntime {
         }
         int w = v.getWidth();
         int h = v.getHeight();
-        if (w > 0 && w <= maxBarWidthPx && h >= minBarHeightPx && v.getBackground() != null) {
+        if (w > 0 && w <= maxBarWidthPx && h >= minBarHeightPx) {
             return true;
         }
         return false;
@@ -182,7 +187,7 @@ public final class GboardSmoothSuggestionsRuntime {
         return 0L;
     }
 
-    static boolean isCandidateView(View view) {
+    public static boolean isCandidateView(View view) {
         if (hasCandidateTag(view.getTag())) {
             return true;
         }

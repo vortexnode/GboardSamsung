@@ -9,6 +9,7 @@ import java.util.List;
 
 import dev.jason.gboardpatches.extension.R;
 import dev.jason.gboardpatches.extension.settings.GboardNewSettingsHighlight;
+import dev.jason.gboardpatches.extension.settings.GboardPatchesFeatureAvailability;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesIcons;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsContract;
 import dev.jason.gboardpatches.extension.settings.GboardSettingsText;
@@ -47,6 +48,12 @@ public final class GboardCustomSoundsSettingsFeature
     @Override
     public String getEntryTone() {
         return "purple";
+    }
+
+    @Override
+    public boolean isAvailable(Context context) {
+        return GboardPatchesFeatureAvailability.hasFeature(
+                context, GboardPatchesFeatureAvailability.FEATURE_CUSTOM_KEY_SOUNDS);
     }
 
     @Override

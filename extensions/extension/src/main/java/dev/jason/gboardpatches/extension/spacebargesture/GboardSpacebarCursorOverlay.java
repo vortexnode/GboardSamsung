@@ -64,7 +64,7 @@ public final class GboardSpacebarCursorOverlay {
             int bottom = top + area.getHeight();
 
             CursorOverlayView overlay = ensureOverlay(decorFrame, service);
-            String label = resolveLayoutAwareLabel(service);
+            String label = resolveLayoutAwareLabel(service, holder);
             overlay.showAt(left, top, right, bottom, label);
         } catch (Throwable ignored) {
         }
@@ -80,31 +80,19 @@ public final class GboardSpacebarCursorOverlay {
         }
     }
 
-    private static String resolveLayoutAwareLabel(Context context) {
+    private static String resolveLayoutAwareLabel(InputMethodService service, View holder) {
         try {
-            InputMethodManager imm =
-                    (InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE);
-            if (imm != null) {
-                InputMethodSubtype subtype = imm.getCurrentInputMethodSubtype();
-                if (subtype != null) {
-                    String tag = subtype.getLanguageTag();
-                    if (tag == null || tag.trim().isEmpty()) {
-                        @SuppressWarnings("deprecation")
-                        String legacy = subtype.getLocale();
-                        tag = legacy;
-                    }
-                    if (tag != null && !tag.trim().isEmpty()) {
-                        String localized = GboardSettingsText.getInLanguage(
-                                R.string.gboard_patches_cursor_control_label, tag);
-                        if (localized != null && !localized.isEmpty()) {
-                            return localized;
-                        }
-                    }
+            String tag = GboardSpacebarLanguageNavigator.resolveCurrentLanguageTag(service);
+            if (tag != null && !tag.isEmpty()) {
+                String localized = GboardSettingsText.getInLanguage(
+                        R.string.gboard_patches_cursor_control_label, tag);
+                if (localized != null && !localized.isEmpty()) {
+                    return localized;
                 }
             }
         } catch (Throwable ignored) {
         }
-        return GboardSettingsText.get(context, R.string.gboard_patches_cursor_control_label);
+        return GboardSettingsText.get(service, R.string.gboard_patches_cursor_control_label);
     }
 
     private static View resolveKeyboardBoundsView(View decor, View fallback) {

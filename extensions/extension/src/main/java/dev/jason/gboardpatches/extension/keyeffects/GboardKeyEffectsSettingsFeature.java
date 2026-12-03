@@ -7,15 +7,17 @@ import java.util.Collections;
 
 import dev.jason.gboardpatches.extension.R;
 import dev.jason.gboardpatches.extension.settings.GboardNewSettingsHighlight;
+import dev.jason.gboardpatches.extension.settings.GboardPatchesFeatureAvailability;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesIcons;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsContract;
 import dev.jason.gboardpatches.extension.settings.GboardSettingsText;
+import dev.jason.gboardpatches.extension.toolbarroundchips.GboardToolbarRoundChipsSettings;
 
 /**
- * Keyboard Layout screen for Keys Cafe-style Visual Key Press Effects:
+ * Keyboard Layout screen for Samsung Keys Cafe-inspired Visual Key Press Effects:
  * - One-tap master toggle at the top
- * - Full visual Keys Cafe studio (live interactive preview + 3 pill tabs + visual effect tiles
- *   + 2-column 4-circle palette grid + visual HSV 4-color picker dialog)
+ * - Full live-animated Keys Cafe studio (underlay preview + 3 tabs + independent palettes + HSV picker)
+ * - Optional toggle to apply key motion to the suggestion strip (auto-disables Smooth Suggestions)
  * - Effect intensity slider
  */
 public final class GboardKeyEffectsSettingsFeature
@@ -48,12 +50,19 @@ public final class GboardKeyEffectsSettingsFeature
     }
 
     @Override
+    public boolean isAvailable(Context context) {
+        return GboardPatchesFeatureAvailability.hasFeature(
+                context, GboardPatchesFeatureAvailability.FEATURE_KEY_PRESS_EFFECTS);
+    }
+
+    @Override
     public GboardPatchesSettingsContract.Screen buildScreen(
             GboardPatchesSettingsContract.FeatureHost host) {
         Context ctx = host.getContext();
         GboardNewSettingsHighlight.markItemViewed(ctx, GboardNewSettingsHighlight.ITEM_KEY_EFFECTS);
 
         boolean masterEnabled = GboardKeyEffectsSettings.isEffectsMasterEnabled(ctx);
+        boolean motionOnSuggestions = GboardKeyEffectsSettings.isMotionOnSuggestionsEnabled(ctx);
         int intensity = GboardKeyEffectsSettings.getEffectIntensity(ctx);
 
         GboardPatchesSettingsContract.ToggleRow masterRow = new GboardPatchesSettingsContract.ToggleRow(
@@ -68,6 +77,20 @@ public final class GboardKeyEffectsSettingsFeature
 
         GboardPatchesSettingsContract.CustomViewRow studioRow =
                 new GboardPatchesSettingsContract.CustomViewRow(GboardKeyEffectsStudioView::create);
+
+        GboardPatchesSettingsContract.ToggleRow motionSuggestionsRow =
+                new GboardPatchesSettingsContract.ToggleRow(
+                        text(ctx, R.string.gboard_patches_key_effects_motion_suggestions_title),
+                        text(ctx, R.string.gboard_patches_key_effects_motion_suggestions_summary),
+                        true,
+                        motionOnSuggestions,
+                        value -> {
+                            GboardKeyEffectsSettings.writeMotionOnSuggestionsEnabled(ctx, value);
+                            if (value) {
+                                GboardToolbarRoundChipsSettings.writeSmoothSuggestionsEnabled(ctx, false);
+                            }
+                            GboardPatchesSettingsContract.refresh(host);
+                        });
 
         GboardPatchesSettingsContract.ActionRow intensityRow = new GboardPatchesSettingsContract.ActionRow(
                 text(ctx, R.string.gboard_patches_key_effects_intensity_title),
@@ -97,7 +120,7 @@ public final class GboardKeyEffectsSettingsFeature
                                 Collections.singletonList(masterRow)),
                         new GboardPatchesSettingsContract.Section(
                                 text(ctx, R.string.gboard_patches_key_effects_section_visual),
-                                Arrays.asList(studioRow, intensityRow))));
+                                Arrays.asList(studioRow, motionSuggestionsRow, intensityRow))));
     }
 
     private static String text(Context context, int resId) {
