@@ -140,25 +140,27 @@ public final class GboardSpacebarLanguageNavigator {
             return null;
         }
         try {
-            InputMethodManager imm = (InputMethodManager) service.getSystemService(
-                    Context.INPUT_METHOD_SERVICE);
-            InputMethodInfo gboardInfo = findActiveGboardIme(service, imm);
-            ReflectionHandles handles = ReflectionHandles.resolve(service.getClassLoader());
-            if (handles != null) {
-                Object pga = handles.instanceMethod.invoke(null, service);
-                if (pga != null) {
-                    Object entry = handles.currentEntryMethod.invoke(pga);
-                    if (entry != null) {
-                        Object subObj = handles.entrySubtypeMethod.invoke(entry);
-                        if (subObj instanceof InputMethodSubtype sub) {
-                            String tag = extractSubtypeTag(sub);
-                            if (tag != null && !tag.isEmpty()) {
-                                return tag;
-                            }
+            LanguageRotationHandles handles = resolveHandles(service.getClass().getClassLoader());
+            Context appContext = service.getApplicationContext();
+            Object pga = handles.getManagerMethod.invoke(
+                    null, appContext != null ? appContext : service);
+            if (pga != null) {
+                Object entry = handles.currentEntryMethod.invoke(pga);
+                if (entry != null) {
+                    Object subObj = handles.entrySubtypeMethod.invoke(entry);
+                    if (subObj instanceof InputMethodSubtype sub) {
+                        String tag = extractSubtypeTag(sub);
+                        if (tag != null && !tag.isEmpty()) {
+                            return tag;
                         }
                     }
                 }
             }
+        } catch (Throwable ignored) {
+        }
+        try {
+            InputMethodManager imm = (InputMethodManager) service.getSystemService(
+                    Context.INPUT_METHOD_SERVICE);
             if (imm != null) {
                 InputMethodSubtype sub = imm.getCurrentInputMethodSubtype();
                 String tag = extractSubtypeTag(sub);

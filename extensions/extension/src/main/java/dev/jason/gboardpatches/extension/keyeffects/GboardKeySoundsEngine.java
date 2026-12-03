@@ -213,7 +213,7 @@ public final class GboardKeySoundsEngine {
         }
     }
 
-    private static void invalidateCache() {
+    public static void invalidateCache() {
         synchronized (LOCK) {
             loadedPackName = null;
             Arrays.fill(LOADED_IDS, 0);

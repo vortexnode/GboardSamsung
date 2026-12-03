@@ -77,7 +77,6 @@ import dev.jason.gboardpatches.patches.gboard.features.longpressquickactions.gbo
 import dev.jason.gboardpatches.patches.gboard.features.textshortcuts.gboardTextShortcutsFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.keyeffects.gboardCustomSoundsFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.keyeffects.gboardKeyEffectsFeatureMarkerPatch
-import dev.jason.gboardpatches.patches.gboard.features.toolbarroundchips.gboardHideSuggestionDividersFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.toolbarroundchips.gboardSmoothSuggestionsFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.toolbarroundchips.gboardToolbarRoundChipsFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.toolbarroundchips.gboardToolbarRoundChipsSoftKeyPatch
@@ -331,22 +330,6 @@ val gboardSmoothSuggestionsPatch = gboardPublicResourcePatch(
     )
 }
 
-@Suppress("unused")
-val gboardHideSuggestionDividersPatch = gboardPublicResourcePatch(
-    featureId = "hide_suggestion_dividers",
-    name = "Hide Suggestion Dividers",
-    description = "Remove vertical divider lines between predicted words in Gboard's top suggestion strip for a cleaner Samsung Keyboard-style look.\n" +
-        "Убирает вертикальные чёрточки между словами в строке прогнозирования Gboard — чистый вид как в клавиатуре Samsung.",
-    default = true,
-) {
-    compatibleWith(COMPATIBILITY_GBOARD)
-
-    dependsOn(
-        gboardPatchesSettingsPatch,
-        gboardHideSuggestionDividersFeatureMarkerPatch,
-        gboardToolbarRoundChipsSoftKeyPatch,
-    )
-}
 
 @Suppress("unused")
 val gboardKeyEffectsPatch = gboardPublicResourcePatch(
@@ -897,7 +880,6 @@ object GboardPublishedPatchCatalog {
         gboardToolbarRoundChipsPatch,
         gboardTextShortcutsPatch,
         gboardSmoothSuggestionsPatch,
-        gboardHideSuggestionDividersPatch,
         gboardKeyEffectsPatch,
         gboardCustomSoundsPatch,
         gboardWhatsAppEnterKeyPatch,

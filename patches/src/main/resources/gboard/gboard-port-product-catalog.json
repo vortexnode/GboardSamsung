@@ -1824,18 +1824,6 @@
       ]
     },
     {
-      "feature_id": "hide_suggestion_dividers",
-      "public_patch_name": "Hide Suggestion Dividers",
-      "feature_marker": "dev.jason.gboardpatches.feature.hide_suggestion_dividers",
-      "target_family_ids": [],
-      "migration_scope": "version-neutral-extension",
-      "consumer_files": [
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/toolbarroundchips/GboardHideSuggestionDividersFeatureMarkerPatch.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt"
-      ],
-      "contributions": []
-    },
-    {
       "feature_id": "key_press_effects",
       "public_patch_name": "Key Press Visual Effects",
       "feature_marker": "dev.jason.gboardpatches.feature.key_press_effects",
