@@ -2,17 +2,17 @@ package dev.jason.gboardpatches.extension.toolbarroundchips;
 
 import android.content.Context;
 
+import java.util.Arrays;
 import java.util.Collections;
 
 import dev.jason.gboardpatches.extension.R;
-import dev.jason.gboardpatches.extension.keyeffects.GboardKeyEffectsSettings;
 import dev.jason.gboardpatches.extension.settings.GboardNewSettingsHighlight;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesFeatureAvailability;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesIcons;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsContract;
 import dev.jason.gboardpatches.extension.settings.GboardSettingsText;
 
-/** Top-level Keyboard Layout entry for Smooth suggestion animations. */
+/** Top-level Keyboard Layout entry for Smooth suggestion animations with 6 selectable visual styles. */
 public final class GboardSmoothSuggestionsSettingsFeature
         implements GboardPatchesSettingsContract.Feature {
 
@@ -59,12 +59,10 @@ public final class GboardSmoothSuggestionsSettingsFeature
                 text(ctx, R.string.gboard_patches_smooth_suggestions_summary),
                 true,
                 enabled,
-                value -> {
-                    GboardToolbarRoundChipsSettings.writeSmoothSuggestionsEnabled(ctx, value);
-                    if (value) {
-                        GboardKeyEffectsSettings.writeMotionOnSuggestionsEnabled(ctx, false);
-                    }
-                });
+                value -> GboardToolbarRoundChipsSettings.writeSmoothSuggestionsEnabled(ctx, value));
+        GboardPatchesSettingsContract.CustomViewRow studioRow =
+                new GboardPatchesSettingsContract.CustomViewRow(
+                        GboardSmoothSuggestionsStudioView::create);
         return new GboardPatchesSettingsContract.Screen(
                 text(ctx, R.string.gboard_patches_smooth_suggestions_title),
                 text(ctx, R.string.gboard_patches_header_badge),
@@ -73,7 +71,7 @@ public final class GboardSmoothSuggestionsSettingsFeature
                 Collections.emptyList(),
                 Collections.singletonList(new GboardPatchesSettingsContract.Section(
                         text(ctx, R.string.gboard_patches_smooth_suggestions_title),
-                        Collections.singletonList(toggle))));
+                        Arrays.asList(toggle, studioRow))));
     }
 
     private static String text(Context context, int resId) {

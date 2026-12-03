@@ -317,8 +317,8 @@ val gboardTextShortcutsPatch = gboardPublicResourcePatch(
 val gboardSmoothSuggestionsPatch = gboardPublicResourcePatch(
     featureId = "smooth_suggestions",
     name = "Smooth Suggestion Animations",
-    description = "Add silky smooth animations when predicted words update in Gboard's top suggestion strip.\n" +
-        "Добавляет мягкую плавную анимацию обновления слов в верхней строке подсказок Gboard.",
+    description = "Add 6 selectable Keys Cafe-style animations (Soft wave, Bounce, Shrink pop, Zoom pop, Wobble, Slide wave) with a live visual picker when predicted words update in Gboard's top suggestion strip.\n" +
+        "Добавляет 6 стилей анимации обновления слов в верхней строке подсказок Gboard в духе Keys Cafe (Мягкая волна, Прыжок, Сжатие, Увеличение, Покачивание, Сдвиг) с живым визуальным превью.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
