@@ -189,6 +189,8 @@ final class GboardSettingsSearchIndexData {
             {29, R.string.gboard_patches_frosted_glass_key_transparency_title, R.string.gboard_patches_frosted_glass_key_transparency_summary, 0},
             {29, R.string.gboard_patches_frosted_glass_seamless_nav_bar_title, R.string.gboard_patches_frosted_glass_seamless_nav_bar_summary, 0},
             {29, R.string.gboard_patches_amoled_black_title, R.string.gboard_patches_amoled_black_summary, 0},
+            {29, R.string.gboard_patches_frosted_glass_faq_not_working_title, 0, 0},
+            {29, R.string.gboard_patches_frosted_glass_faq_flickering_title, 0, 0},
             {30, R.string.gboard_patches_smooth_suggestions_title, R.string.gboard_patches_smooth_suggestions_summary, 1},
             {31, R.string.gboard_patches_key_effects_title, R.string.gboard_patches_key_effects_summary, 1},
             {31, R.string.gboard_patches_key_effects_enable_title, R.string.gboard_patches_key_effects_enable_summary, 0},
