@@ -19,13 +19,13 @@
 [![Последний релиз](https://img.shields.io/github/v/release/vortexnode/GboardSamsung?style=flat-square&label=release&color=00ACC1)](https://github.com/vortexnode/GboardSamsung/releases/latest)
 [![Скачивания](https://img.shields.io/github/downloads/vortexnode/GboardSamsung/total?style=flat-square&label=downloads&color=brightgreen)](https://github.com/vortexnode/GboardSamsung/releases)
 [![CI](https://github.com/vortexnode/GboardSamsung/actions/workflows/ci.yml/badge.svg)](https://github.com/vortexnode/GboardSamsung/actions/workflows/ci.yml)
-![Патчи](https://img.shields.io/badge/patches-37-blue?style=flat-square)
+![Патчи](https://img.shields.io/badge/patches-42-blue?style=flat-square)
 ![Целевой Gboard](https://img.shields.io/badge/Gboard-18.5.4%20APKM-informational?style=flat-square)
 [![Лицензия: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-green?style=flat-square)](LICENSE)
 
 <br/>
 
-[✨ Эксклюзивы](#-эксклюзивы-gboardsamsung) · [📸 Внешний вид](#-внешний-вид) · [⚖️ Сравнение](#%EF%B8%8F-gboardsamsung-vs-стоковый-gboard) · [⚡ Установка](#-быстрая-установка-через-morphe-manager) · [🧩 Каталог патчей](#-каталог-активных-патчей-37)
+[✨ Эксклюзивы](#-эксклюзивы-gboardsamsung) · [📸 Внешний вид](#-внешний-вид) · [⚖️ Сравнение](#%EF%B8%8F-gboardsamsung-vs-стоковый-gboard) · [⚡ Установка](#-быстрая-установка-через-morphe-manager) · [🧩 Каталог патчей](#-каталог-активных-патчей-42)
 
 </div>
 
@@ -36,6 +36,26 @@
 Создан на базе [jasonwu1994/Gboard-patches](https://github.com/jasonwu1994/Gboard-patches), очищен от 13 лишних/тайваньских патчей и дополнен **11 собственными эксклюзивными возможностями**, продуманными для ежедневного комфорта на One UI и современном Android:
 
 <table>
+  <tr>
+    <td valign="top" width="50%">
+      <h4>✨ Визуальные эффекты в стиле Samsung Keys Cafe <code>NEW</code></h4>
+      Максимально точный перенос 2-слойного движка на Gboard: <b>8 эффектов подложки</b> под сеткой клавиш и строкой подсказок + <b>6 эффектов цвета клавиши</b> под чёткой буквой, с раздельными палитрами на 4 цвета, визуальным HSV-пикером и живой студией.
+    </td>
+    <td valign="top" width="50%">
+      <h4>🔊 Кастомные звуки клавиш + Бэкап <code>NEW</code></h4>
+      Вдохновлено Samsung Keys Cafe: импорт <code>.zip</code>-паков (раздельные звуки для обычных клавиш, Backspace и функциональных клавиш), свой ползунок громкости, автоотключение штатного звука Gboard и сохранение звуков в бэкап.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top" width="50%">
+      <h4>🎞️ 6 стилей анимации подсказок <code>NEW</code></h4>
+      Выбирай из <b>6 анимаций в духе Keys Cafe</b> (Мягкая волна, Прыжок, Сжатие, Увеличение, Покачивание, Сдвиг) с живым превью прямо внутри <b>Плавной анимации подсказок</b>.
+    </td>
+    <td valign="top" width="50%">
+      <h4>🎯 Вуаль «Управление курсором» для 2D-курсора <code>NEW</code></h4>
+      Встроена в патч свайпа по пробелу: при удержании пробела затемняет клавиатуру с минималистичной иконкой One UI и надписью на <b>языке текущей активной раскладки</b> (20 языков).
+    </td>
+  </tr>
   <tr>
     <td valign="top" width="50%">
       <h4>🌍 Локализация на топ-20 мировых языков <code>NEW</code></h4>
@@ -101,6 +121,22 @@
 ---
 
 ## 📸 Внешний вид
+
+### ✨ v4.20.0: Эффекты Keys Cafe, кастомные звуки и студия анимации подсказок
+
+<p align="center">
+  <img src="docs/assets/preview-key-effects-ru.gif" alt="Визуальные эффекты нажатия клавиш в стиле Keys Cafe" width="380"/>
+</p>
+
+<p align="center">
+  <img src="docs/assets/preview-key-effects-studio-keyboard.jpg" alt="Студия эффектов — Клавиатура" width="210"/>
+  &nbsp;
+  <img src="docs/assets/preview-key-effects-studio-keycolor.jpg" alt="Студия эффектов — Цвет клавиши" width="210"/>
+  &nbsp;
+  <img src="docs/assets/preview-custom-sounds.jpg" alt="Кастомные звуки клавиш" width="210"/>
+  &nbsp;
+  <img src="docs/assets/preview-smooth-suggestions-studio.jpg" alt="Студия анимации подсказок" width="210"/>
+</p>
 
 <table>
   <tr>
@@ -189,7 +225,7 @@
 
 ---
 
-## 🧩 Каталог активных патчей (40)
+## 🧩 Каталог активных патчей (42)
 
 **4 собственных патча GboardSamsung** + **33 отобранных патча из upstream** (дополненных нашими эксклюзивными настройками). Нажмите на категорию, чтобы раскрыть список:
 

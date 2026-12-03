@@ -19,13 +19,13 @@
 [![Latest Release](https://img.shields.io/github/v/release/vortexnode/GboardSamsung?style=flat-square&label=release&color=00ACC1)](https://github.com/vortexnode/GboardSamsung/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/vortexnode/GboardSamsung/total?style=flat-square&label=downloads&color=brightgreen)](https://github.com/vortexnode/GboardSamsung/releases)
 [![CI](https://github.com/vortexnode/GboardSamsung/actions/workflows/ci.yml/badge.svg)](https://github.com/vortexnode/GboardSamsung/actions/workflows/ci.yml)
-![Patches](https://img.shields.io/badge/patches-37-blue?style=flat-square)
+![Patches](https://img.shields.io/badge/patches-42-blue?style=flat-square)
 ![Target Gboard](https://img.shields.io/badge/Gboard-18.5.4%20APKM-informational?style=flat-square)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-green?style=flat-square)](LICENSE)
 
 <br/>
 
-[✨ Exclusives](#-exclusive-to-gboardsamsung) · [📸 Preview](#-preview) · [⚖️ Comparison](#%EF%B8%8F-gboardsamsung-vs-stock-gboard) · [⚡ Quick Install](#-quick-install-morphe-manager) · [🧩 Patch Catalog](#-active-patch-catalog-37-patches)
+[✨ Exclusives](#-exclusive-to-gboardsamsung) · [📸 Preview](#-preview) · [⚖️ Comparison](#%EF%B8%8F-gboardsamsung-vs-stock-gboard) · [⚡ Quick Install](#-quick-install-morphe-manager) · [🧩 Patch Catalog](#-active-patch-catalog-42-patches)
 
 </div>
 
@@ -36,6 +36,26 @@
 Built as a focused downstream fork of [jasonwu1994/Gboard-patches](https://github.com/jasonwu1994/Gboard-patches), **GboardSamsung** strips out 13 unused/Taiwan-only patches and adds **11 exclusive upgrades** engineered for daily comfort on One UI and modern Android:
 
 <table>
+  <tr>
+    <td valign="top" width="50%">
+      <h4>✨ Keys Cafe-Style Key Press Visual Effects <code>NEW</code></h4>
+      Faithfully recreated 2-layer visual effects engine for Gboard: <b>8 keyboard underlay effects</b> rendered beneath the key grid &amp; suggestion strip + <b>6 keycap color effects</b> behind crisp letters, with independent 4-color palettes, a visual HSV color picker, and live-animated previews.
+    </td>
+    <td valign="top" width="50%">
+      <h4>🔊 Custom Key Press Sounds &amp; Backup <code>NEW</code></h4>
+      Inspired by Samsung Keys Cafe: import <code>.zip</code> sound packs (separate key, backspace, and function sounds), dedicated volume slider, automatic muting of stock Gboard keypress sound, and full Backup &amp; Restore support for imported audio packs.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top" width="50%">
+      <h4>🎞️ 6 Suggestion Strip Animation Styles <code>NEW</code></h4>
+      Choose from <b>6 Keys Cafe-inspired animations</b> (Soft wave, Bounce, Shrink pop, Zoom pop, Wobble, Slide wave) with a live visual studio preview inside <b>Smooth suggestion animations</b>.
+    </td>
+    <td valign="top" width="50%">
+      <h4>🎯 Samsung-Style 2D Cursor Control Veil <code>NEW</code></h4>
+      Built directly into Spacebar language swipe: dims the keyboard with a minimalist One UI icon and a live <b>«Cursor control»</b> label automatically matching your active keyboard layout language (20 locales).
+    </td>
+  </tr>
   <tr>
     <td valign="top" width="50%">
       <h4>🌍 Top 20 World Languages <code>NEW</code></h4>
@@ -101,6 +121,22 @@ Built as a focused downstream fork of [jasonwu1994/Gboard-patches](https://githu
 ---
 
 ## 📸 Preview
+
+### ✨ v4.20.0 Keys Cafe-Inspired Effects, Custom Sounds & Suggestion Studio
+
+<p align="center">
+  <img src="docs/assets/preview-key-effects-en.gif" alt="Keys Cafe-style Key Press Visual Effects" width="380"/>
+</p>
+
+<p align="center">
+  <img src="docs/assets/preview-key-effects-studio-keyboard.jpg" alt="Effects Studio — Keyboard Underlay" width="210"/>
+  &nbsp;
+  <img src="docs/assets/preview-key-effects-studio-keycolor.jpg" alt="Effects Studio — Key Color" width="210"/>
+  &nbsp;
+  <img src="docs/assets/preview-custom-sounds.jpg" alt="Custom Key Sounds" width="210"/>
+  &nbsp;
+  <img src="docs/assets/preview-smooth-suggestions-studio.jpg" alt="Smooth Suggestion Animations Studio" width="210"/>
+</p>
 
 <table>
   <tr>
@@ -189,7 +225,7 @@ Built as a focused downstream fork of [jasonwu1994/Gboard-patches](https://githu
 
 ---
 
-## 🧩 Active Patch Catalog (40 patches)
+## 🧩 Active Patch Catalog (42 patches)
 
 **4 GboardSamsung-exclusive patches** + **33 curated upstream patches** (enhanced with our exclusive options). Expand any category below:
 

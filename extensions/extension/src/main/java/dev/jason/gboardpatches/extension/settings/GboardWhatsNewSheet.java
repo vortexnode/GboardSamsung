@@ -15,7 +15,14 @@ import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.ImageDecoder;
+import android.graphics.Outline;
+import android.graphics.drawable.AnimatedImageDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.view.ViewOutlineProvider;
+import android.widget.ImageView;
+import java.io.InputStream;
 import android.os.Build;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
@@ -45,7 +52,7 @@ import dev.jason.gboardpatches.extension.R;
  * version history accordion (auto-expanded when the user skipped earlier releases).
  */
 final class GboardWhatsNewSheet {
-    static final String CURRENT_PATCHES_VERSION = "4.20.0-test16";
+    static final String CURRENT_PATCHES_VERSION = "4.20.0-test17";
 
     static final class ReleaseEntry {
         final String version;
@@ -247,6 +254,8 @@ final class GboardWhatsNewSheet {
             // 1. Current release: 4 tinted colored cards (SBrowserX style)
             ReleaseEntry latest = RELEASES.get(0);
             int[] accents = nightMode ? CARD_ACCENTS_DARK : CARD_ACCENTS_LIGHT;
+            String uiLang = GboardSettingsText.languageTag(activity);
+            boolean useRuMedia = uiLang != null && (uiLang.startsWith("ru") || uiLang.startsWith("uk"));
             for (int i = 0; i < latest.itemResIds.length; i++) {
                 int accent = accents[i % accents.length];
                 LinearLayout tintedCard = buildTintedCard(
@@ -255,6 +264,21 @@ final class GboardWhatsNewSheet {
                         accent,
                         nightMode,
                         textBody);
+                if (i == 0) {
+                    addAnimatedPreview(activity, tintedCard,
+                            useRuMedia
+                                    ? "settings-previews/whatsnew/key_effects_ru.webp"
+                                    : "settings-previews/whatsnew/key_effects_en.webp");
+                    addSideBySidePreviews(activity, tintedCard,
+                            "settings-previews/whatsnew/key_effects_studio_keyboard.jpg",
+                            "settings-previews/whatsnew/key_effects_studio_keycolor.jpg");
+                } else if (i == 1) {
+                    addStaticPreview(activity, tintedCard,
+                            "settings-previews/whatsnew/custom_sounds_settings.jpg", 260);
+                } else if (i == 3) {
+                    addStaticPreview(activity, tintedCard,
+                            "settings-previews/whatsnew/smooth_suggestions_studio.jpg", 260);
+                }
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 lp.bottomMargin = dp(activity, 10);
@@ -487,6 +511,98 @@ final class GboardWhatsNewSheet {
             block.addView(blockBody);
         }
         return block;
+    }
+
+
+    private static void addAnimatedPreview(Activity activity, LinearLayout parent, String assetPath) {
+        try {
+            ImageView iv = createRoundedPreviewView(activity);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                ImageDecoder.Source src = ImageDecoder.createSource(activity.getAssets(), assetPath);
+                Drawable drawable = ImageDecoder.decodeDrawable(src);
+                iv.setImageDrawable(drawable);
+                if (drawable instanceof AnimatedImageDrawable anim) {
+                    anim.setRepeatCount(AnimatedImageDrawable.REPEAT_INFINITE);
+                    anim.start();
+                }
+            } else {
+                try (InputStream is = activity.getAssets().open(assetPath)) {
+                    Bitmap bmp = BitmapFactory.decodeStream(is);
+                    if (bmp == null) return;
+                    iv.setImageBitmap(bmp);
+                }
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = dp(activity, 10);
+            parent.addView(iv, lp);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void addStaticPreview(Activity activity, LinearLayout parent, String assetPath, int maxHeightDp) {
+        try (InputStream is = activity.getAssets().open(assetPath)) {
+            Bitmap bmp = BitmapFactory.decodeStream(is);
+            if (bmp == null) return;
+            ImageView iv = createRoundedPreviewView(activity);
+            iv.setMaxHeight(dp(activity, maxHeightDp));
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            iv.setImageBitmap(bmp);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = dp(activity, 10);
+            parent.addView(iv, lp);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void addSideBySidePreviews(
+            Activity activity, LinearLayout parent, String leftAsset, String rightAsset) {
+        try {
+            Bitmap leftBmp;
+            Bitmap rightBmp;
+            try (InputStream is = activity.getAssets().open(leftAsset)) {
+                leftBmp = BitmapFactory.decodeStream(is);
+            }
+            try (InputStream is = activity.getAssets().open(rightAsset)) {
+                rightBmp = BitmapFactory.decodeStream(is);
+            }
+            if (leftBmp == null || rightBmp == null) return;
+            LinearLayout row = new LinearLayout(activity);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            ImageView leftIv = createRoundedPreviewView(activity);
+            leftIv.setImageBitmap(leftBmp);
+            ImageView rightIv = createRoundedPreviewView(activity);
+            rightIv.setImageBitmap(rightBmp);
+            LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            lLp.rightMargin = dp(activity, 4);
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            rLp.leftMargin = dp(activity, 4);
+            row.addView(leftIv, lLp);
+            row.addView(rightIv, rLp);
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rowLp.topMargin = dp(activity, 8);
+            parent.addView(row, rowLp);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static ImageView createRoundedPreviewView(Activity activity) {
+        ImageView iv = new ImageView(activity);
+        iv.setAdjustViewBounds(true);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        final float radius = dp(activity, 12);
+        iv.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
+            }
+        });
+        iv.setClipToOutline(true);
+        return iv;
     }
 
     private static int withAlpha(int color, int alpha) {
