@@ -45,7 +45,7 @@ import dev.jason.gboardpatches.extension.R;
  * version history accordion (auto-expanded when the user skipped earlier releases).
  */
 final class GboardWhatsNewSheet {
-    static final String CURRENT_PATCHES_VERSION = "4.20.0-test14";
+    static final String CURRENT_PATCHES_VERSION = "4.20.0-test15";
 
     static final class ReleaseEntry {
         final String version;

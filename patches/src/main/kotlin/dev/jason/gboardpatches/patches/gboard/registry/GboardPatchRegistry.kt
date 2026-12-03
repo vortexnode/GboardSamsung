@@ -335,8 +335,8 @@ val gboardSmoothSuggestionsPatch = gboardPublicResourcePatch(
 val gboardKeyEffectsPatch = gboardPublicResourcePatch(
     featureId = "key_press_effects",
     name = "Key Press Visual Effects",
-    description = "Inspired by Samsung Keys Cafe and faithfully recreated for Gboard as closely as possible: 3-layer visual key press effects (8 underlay effects rendered beneath the key grid, 6 keycap color effects behind crisp letters, and 5 key motion animations) with independent color palettes, a visual 4-color HSV picker, and live-animated studio previews.\n" +
-        "Вдохновлено плагином Samsung Keys Cafe и перенесено на Gboard максимально точно: 3-слойные визуальные эффекты нажатия (8 эффектов подложки под сеткой клавиш, 6 эффектов цвета клавиши под буквой и 5 анимаций движения) с раздельными палитрами, визуальным HSV-пикером на 4 цвета и живым анимированным превью.",
+    description = "Inspired by Samsung Keys Cafe and faithfully recreated for Gboard as closely as possible: 2-layer visual key press effects (8 underlay effects rendered beneath the key grid and suggestion strip, plus 6 keycap color effects behind crisp letters) with independent color palettes, a visual 4-color HSV picker, and live-animated studio previews.\n" +
+        "Вдохновлено плагином Samsung Keys Cafe и перенесено на Gboard максимально точно: 2-слойные визуальные эффекты нажатия (8 эффектов подложки под сеткой клавиш и строкой подсказок + 6 эффектов цвета клавиши под буквой) с раздельными палитрами, визуальным HSV-пикером на 4 цвета и живым анимированным превью.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)

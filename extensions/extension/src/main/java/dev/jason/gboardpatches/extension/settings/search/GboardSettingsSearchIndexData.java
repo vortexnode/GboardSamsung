@@ -194,7 +194,6 @@ final class GboardSettingsSearchIndexData {
             {30, R.string.gboard_patches_smooth_suggestions_title, R.string.gboard_patches_smooth_suggestions_summary, 1},
             {31, R.string.gboard_patches_key_effects_title, R.string.gboard_patches_key_effects_summary, 1},
             {31, R.string.gboard_patches_key_effects_enable_title, R.string.gboard_patches_key_effects_enable_summary, 0},
-            {31, R.string.gboard_patches_key_effects_motion_suggestions_title, R.string.gboard_patches_key_effects_motion_suggestions_summary, 0},
             {31, R.string.gboard_patches_key_effects_intensity_title, 0, 0},
             {32, R.string.gboard_patches_custom_sounds_title, R.string.gboard_patches_custom_sounds_summary, 1},
             {32, R.string.gboard_patches_custom_sounds_enable_title, R.string.gboard_patches_custom_sounds_enable_summary, 0},

@@ -58,7 +58,7 @@ public final class GboardKeyEffectsStudioView {
         final float density;
         final LinearLayout root;
         final LivePreviewView previewView;
-        final TextView[] tabButtons = new TextView[3];
+        final TextView[] tabButtons = new TextView[2];
         final LinearLayout effectGridContainer;
         final TextView paletteHeader;
         final LinearLayout paletteGridContainer;
@@ -97,10 +97,9 @@ public final class GboardKeyEffectsStudioView {
 
             int[] tabTitles = {
                     R.string.gboard_patches_key_effects_tab_keyboard,
-                    R.string.gboard_patches_key_effects_tab_keycolor,
-                    R.string.gboard_patches_key_effects_tab_motion
+                    R.string.gboard_patches_key_effects_tab_keycolor
             };
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < 2; i++) {
                 final int tabIndex = i;
                 TextView tab = new TextView(context);
                 tab.setText(GboardSettingsText.get(context, tabTitles[i]));
@@ -172,7 +171,7 @@ public final class GboardKeyEffectsStudioView {
         }
 
         private void updateTabStyles() {
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < 2; i++) {
                 boolean selected = (i == activeTab);
                 GradientDrawable bg = new GradientDrawable();
                 bg.setCornerRadius(dp(18));
@@ -669,11 +668,7 @@ public final class GboardKeyEffectsStudioView {
                 RectF kr = keyRects[i];
                 int keySave = canvas.save();
 
-                // Apply Layer 3 Key Motion to active key
-                if (i == activeKey && motionMode != GboardKeyEffectsSettings.KEY_MOTION_OFF && elapsed < 360L) {
-                    float mp = elapsed / 360f;
-                    applyPreviewMotionTransform(canvas, kr, motionMode, mp, density);
-                }
+
 
                 // Base keycap background
                 paint.setShader(null);
