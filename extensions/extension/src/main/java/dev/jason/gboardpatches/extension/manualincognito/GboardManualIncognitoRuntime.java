@@ -10,6 +10,7 @@ import android.util.Log;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 
+import dev.jason.gboardpatches.extension.core.input.GboardStuckBackspaceGuard;
 import dev.jason.gboardpatches.extension.keyeffects.GboardKeyEffectsRuntime;
 import dev.jason.gboardpatches.extension.longpressquickactions.GboardWhatsAppEnterRuntime;
 import dev.jason.gboardpatches.extension.textshortcuts.GboardTextShortcutsRuntime;
@@ -43,6 +44,7 @@ public final class GboardManualIncognitoRuntime {
         GboardTextShortcutsRuntime.onInputSessionStarted(inputMethodService, editorInfo);
         GboardKeyEffectsRuntime.onInputSessionStarted(inputMethodService);
         GboardTypingStatsRuntime.onInputSessionStarted(inputMethodService, editorInfo);
+        GboardStuckBackspaceGuard.onInputSessionStarted(editorInfo);
         STOCK_SESSION_RESTART_PENDING.set(false);
         latchInputSession(inputMethodService, editorInfo);
     }
@@ -52,11 +54,13 @@ public final class GboardManualIncognitoRuntime {
         GboardTextShortcutsRuntime.onInputSessionStarted(inputMethodService, editorInfo);
         GboardKeyEffectsRuntime.onInputSessionStarted(inputMethodService);
         GboardTypingStatsRuntime.onInputSessionStarted(inputMethodService, editorInfo);
+        GboardStuckBackspaceGuard.onInputSessionStarted(editorInfo);
         maybeRestartStockInputSession(inputMethodService, editorInfo);
         latchInputSession(inputMethodService, editorInfo);
     }
 
     public static void onInputWindowHidden(Object inputMethodService) {
+        GboardStuckBackspaceGuard.onInputSessionEnded();
         if (!(inputMethodService instanceof InputMethodService service)
                 || !KEYBOARD_REOPEN_AFTER_HIDE_PENDING.compareAndSet(true, false)) {
             return;

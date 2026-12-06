@@ -6,6 +6,7 @@ import android.util.Log;
 import android.view.View;
 import android.view.inputmethod.InputConnection;
 import dev.jason.gboardpatches.extension.core.input.GboardEditorActions;
+import dev.jason.gboardpatches.extension.core.input.GboardStuckBackspaceGuard;
 import dev.jason.gboardpatches.extension.textshortcuts.GboardTextShortcutsRuntime;
 
 import java.lang.ref.WeakReference;
@@ -113,6 +114,7 @@ public final class GboardLongPressQuickActionsRuntime {
             return false;
         }
         if (GboardGlobeDragRuntime.maybeHandleInputEvent(service, event)) {
+            GboardStuckBackspaceGuard.onOtherInputEvent();
             return true;
         }
         try {
@@ -132,7 +134,14 @@ public final class GboardLongPressQuickActionsRuntime {
             }
             if (GboardTextShortcutsRuntime.maybeHandleInputEvent(
                     service, actionTypeName, pressText, selectedCode)) {
+                GboardStuckBackspaceGuard.onOtherInputEvent();
                 return true;
+            }
+            if ("PRESS".equals(actionTypeName)
+                    && GboardTextShortcutsRuntime.isBackspaceEvent(selectedCode, pressText)) {
+                GboardStuckBackspaceGuard.observeBackspaceBeforeStock(service);
+            } else {
+                GboardStuckBackspaceGuard.onOtherInputEvent();
             }
             boolean enabled = GboardLongPressQuickActionsRuntimeSettings.isEnabled();
             boolean quickActionEvent = GboardLongPressQuickActionsPolicy
