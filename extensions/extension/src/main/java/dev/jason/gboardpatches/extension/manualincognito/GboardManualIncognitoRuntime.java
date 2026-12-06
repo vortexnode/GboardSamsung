@@ -10,6 +10,7 @@ import android.util.Log;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 
+import dev.jason.gboardpatches.extension.autofill.GboardAutofillRuntime;
 import dev.jason.gboardpatches.extension.core.input.GboardStuckBackspaceGuard;
 import dev.jason.gboardpatches.extension.keyeffects.GboardKeyEffectsRuntime;
 import dev.jason.gboardpatches.extension.longpressquickactions.GboardWhatsAppEnterRuntime;
@@ -45,6 +46,7 @@ public final class GboardManualIncognitoRuntime {
         GboardKeyEffectsRuntime.onInputSessionStarted(inputMethodService);
         GboardTypingStatsRuntime.onInputSessionStarted(inputMethodService, editorInfo);
         GboardStuckBackspaceGuard.onInputSessionStarted(editorInfo);
+        GboardAutofillRuntime.onInputSessionStarted(inputMethodService);
         STOCK_SESSION_RESTART_PENDING.set(false);
         latchInputSession(inputMethodService, editorInfo);
     }
@@ -55,6 +57,7 @@ public final class GboardManualIncognitoRuntime {
         GboardKeyEffectsRuntime.onInputSessionStarted(inputMethodService);
         GboardTypingStatsRuntime.onInputSessionStarted(inputMethodService, editorInfo);
         GboardStuckBackspaceGuard.onInputSessionStarted(editorInfo);
+        GboardAutofillRuntime.onInputSessionStarted(inputMethodService);
         maybeRestartStockInputSession(inputMethodService, editorInfo);
         latchInputSession(inputMethodService, editorInfo);
     }

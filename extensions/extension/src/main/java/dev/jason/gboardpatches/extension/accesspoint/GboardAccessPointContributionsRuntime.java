@@ -11,6 +11,7 @@ import dev.jason.gboardpatches.extension.manualincognito.GboardManualIncognitoRu
 import dev.jason.gboardpatches.extension.settings.GboardPatchesFeatureAvailability;
 import dev.jason.gboardpatches.extension.textshortcuts.GboardTextShortcutsAccessPointContribution;
 import dev.jason.gboardpatches.extension.typingstats.GboardTypingStatsAccessPointContribution;
+import dev.jason.gboardpatches.extension.autofill.GboardAutofillAccessPointContribution;
 import dev.jason.gboardpatches.extension.websearch.GboardFloatingWebSearchAccessPointContribution;
 
 public final class GboardAccessPointContributionsRuntime {
@@ -62,6 +63,14 @@ public final class GboardAccessPointContributionsRuntime {
         } catch (Throwable failure) {
             logFailure("Typing stats catalog contribution failed", failure);
         }
+        try {
+            if (hasFeature(context, GboardPatchesFeatureAvailability.FEATURE_AUTOFILL_TOOLBAR_BUTTON)) {
+                result = GboardAutofillAccessPointContribution.INSTANCE
+                        .extendOrderCatalog(context, result);
+            }
+        } catch (Throwable failure) {
+            logFailure("Autofill toolbar catalog contribution failed", failure);
+        }
         return result;
     }
 
@@ -109,6 +118,13 @@ public final class GboardAccessPointContributionsRuntime {
             }
         } catch (Throwable failure) {
             logFailure("Typing stats controller contribution failed", failure);
+        }
+        try {
+            if (hasFeature(context, GboardPatchesFeatureAvailability.FEATURE_AUTOFILL_TOOLBAR_BUTTON)) {
+                GboardAutofillAccessPointContribution.INSTANCE.register(controller, context);
+            }
+        } catch (Throwable failure) {
+            logFailure("Autofill toolbar controller contribution failed", failure);
         }
     }
 
