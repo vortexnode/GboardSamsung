@@ -59,15 +59,12 @@ public final class GboardAutofillSettingsFeature
                 text(ctx, R.string.gboard_patches_autofill_summary),
                 true,
                 enabled,
-                value -> {
-                    GboardAutofillSettings.setEnabled(ctx, value);
-                    host.refresh();
-                });
+                value -> GboardAutofillSettings.setEnabled(ctx, value));
 
         GboardPatchesSettingsContract.ToggleRow fallbackRow = new GboardPatchesSettingsContract.ToggleRow(
                 text(ctx, R.string.gboard_patches_autofill_fallback_title),
                 text(ctx, R.string.gboard_patches_autofill_fallback_summary),
-                enabled,
+                true,
                 fallback,
                 value -> GboardAutofillSettings.setOpenProviderFallbackEnabled(ctx, value));
 
