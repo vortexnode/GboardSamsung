@@ -1,11 +1,6 @@
 package dev.jason.gboardpatches.patches.gboard.registry
 
 import com.google.gson.JsonParser
-import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingTools1803AutoFixAcceptancePatch
-import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingTools1803AutoFixRoutePatch
-import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingTools1803GenAiInitPatch
-import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingTools1803GenAiRefreshPatch
-import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingTools1803SmartEditInitPatch
 import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingToolsFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingToolsFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingToolsPreferenceObserverPatch
@@ -45,8 +40,6 @@ class GboardAiWritingToolsPatchRegistrySourceTest {
         assertTrue(source.contains("default = true"))
         assertTrue(source.contains("gboardAiWritingToolsFeatureMarkerPatch"))
         assertTrue(source.contains("gboardAiWritingToolsFlagValuePatch"))
-        assertFalse(source.contains("gboardAiWritingTools1803AutoFixRoutePatch"))
-        assertFalse(source.contains("gboardAiWritingTools1803GenAiRefreshPatch"))
         assertTrue(contributionWiring.contains("gboardAiWritingToolsFlagValuePatch"))
         assertTrue(contributionWiring.contains("gboardAiWritingToolsPreferenceObserverPatch"))
         assertFalse(contributionWiring.contains("gboardAiWritingToolsSettingsVisibilityPatch"))
@@ -74,14 +67,6 @@ class GboardAiWritingToolsPatchRegistrySourceTest {
             ),
             gboardAiWritingToolsPatch.dependencies.toList(),
         )
-        val retired = setOf(
-            gboardAiWritingTools1803AutoFixRoutePatch,
-            gboardAiWritingTools1803AutoFixAcceptancePatch,
-            gboardAiWritingTools1803GenAiInitPatch,
-            gboardAiWritingTools1803GenAiRefreshPatch,
-            gboardAiWritingTools1803SmartEditInitPatch,
-        )
-        assertTrue(gboardAiWritingToolsPatch.dependencies.none { it in retired })
     }
 
     @Test
