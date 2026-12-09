@@ -188,7 +188,7 @@ internal object GboardVersionBindings {
 
         val projection = TargetBindingCompiler.compile(profile, requirements)
         assertEquals("18.8.3", projection.targetVersion)
-        assertEquals(218, profileBindings.size())
+        assertEquals(212, profileBindings.size())
         assertEquals(AUTHORITATIVE_SOURCE_SHA256, projection.sourceSha256)
         assertEquals(
             requirements.keys,
@@ -296,7 +296,7 @@ internal object GboardVersionBindings {
 
     private companion object {
         const val AUTHORITATIVE_SOURCE_SHA256 =
-            "cddca9d10866d76d5cd2733042d27738b2466a91c70552d4892743ea62bd960f"
+            "400d50c0a872995df0bbf17bc1eb88d3b2369399ba105bf1dc8e52d85ef33b5a"
         val BINDINGS_PATH = Path.of("src/main/resources/gboard/gboard-version-bindings.json")
         val BINDINGS_SCHEMA_PATH =
             Path.of("src/main/resources/gboard/gboard-version-bindings.schema.json")

@@ -177,8 +177,8 @@ class GboardPortProductCatalogContractTest {
         assertEquals(12, flagContributions.size)
         assertEquals(
             listOf(
-                5, 10, 20, 30, 40, 100, 200, 300, 400,
-                500, 900, 1000, 1200, 1300, 1400,
+                5, 10, 20, 30, 40, 200, 300,
+                500, 900, 1000, 1300, 1400,
             ),
             flagContributions.map { (_, contribution) -> contribution["order"].asInt },
         )

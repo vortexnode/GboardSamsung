@@ -72,7 +72,7 @@ class GboardDeveloperOptionsPatchContractSourceTest {
                     "host, TARGET_HEADER_KEY_RESOURCE_ID)",
             ),
         )
-        assertTrue(feature.contains("0x7f140a6d"))
+        assertTrue(feature.contains("0x7f140a66"))
         assertFalse(feature.contains("openFeature("))
         assertFalse(feature.contains("DeveloperSettingsFragment"))
         assertFalse(feature.contains(":android:show_fragment"))

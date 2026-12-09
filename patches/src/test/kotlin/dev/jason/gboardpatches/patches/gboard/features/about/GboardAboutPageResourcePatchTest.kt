@@ -293,7 +293,7 @@ class GboardAboutPageResourcePatchTest {
             </PreferenceScreen>
         """
         const val FIXTURE_SHA256 =
-            "6789332303973A6D4242BBAFDDD9677DB7E1003615C1E06D8EE40204EF61B927"
+            "28B3D78A5E26E6411C2A03E38E3F1A636ED20357B51BCAACDB638EA502CC6753"
         const val ABOUT_VERSION_KEY_REF = "@string/APKTOOL_RENAMED_0x7f140b29"
         const val ABOUT_VERSION_SANITIZED_KEY_REF = "@string/string_0x7f140b29"
         const val ABOUT_PREFERENCE_CLASS =
