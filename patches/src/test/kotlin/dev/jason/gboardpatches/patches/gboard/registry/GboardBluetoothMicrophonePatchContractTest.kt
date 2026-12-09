@@ -61,20 +61,18 @@ class GboardBluetoothMicrophonePatchContractTest {
     }
 
     @Test
-    fun readmeUsesConciseBluetoothMicrophoneDescription() {
+    fun readmeListsBluetoothMicrophoneAmongVoiceFeatures() {
         val readme = Files.readString(
             repositoryRoot().resolve("README.md"),
             StandardCharsets.UTF_8,
         )
 
-        assertTrue(readme.contains("<summary><code>Use Bluetooth Microphone</code></summary>"))
-        assertEquals(
-            "Enables the <code>Voice typing &gt; Use Bluetooth microphone</code> setting " +
-                "and its related rollout gate.",
-            readme.lineSequence()
-                .single { it.contains("Voice typing &gt; Use Bluetooth microphone") }
-                .trim(),
-        )
+        val voiceFeaturesSection = readme
+            .substringAfter("## Active Patch Catalog (35 patches)")
+            .substringAfter("Language, AI, Suggestions")
+            .substringBefore("</details>")
+
+        assertTrue(voiceFeaturesSection.contains("`Use Bluetooth Microphone`"))
     }
 
     private fun repositoryRoot(): Path {
@@ -86,7 +84,7 @@ class GboardBluetoothMicrophonePatchContractTest {
 
     private companion object {
         const val BLUETOOTH_MICROPHONE_DESCRIPTION =
-            "啟用 語音輸入 -> 使用藍芽麥克風\n" +
-                "Enable Voice typing -> Use Bluetooth microphone."
+            "Enable Voice typing -> Use Bluetooth microphone.\n" +
+                "Включает опцию «Голосовой ввод -> Использовать Bluetooth-микрофон»."
     }
 }

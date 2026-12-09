@@ -1,7 +1,11 @@
 package dev.jason.gboardpatches.patches.gboard.registry
 
 import com.google.gson.JsonParser
-import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingToolsEntrancePatch
+import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingTools1803AutoFixAcceptancePatch
+import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingTools1803AutoFixRoutePatch
+import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingTools1803GenAiInitPatch
+import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingTools1803GenAiRefreshPatch
+import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingTools1803SmartEditInitPatch
 import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingToolsFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingToolsFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingToolsPreferenceObserverPatch
@@ -36,13 +40,15 @@ class GboardAiWritingToolsPatchRegistrySourceTest {
 
         assertTrue(source.contains("val gboardAiWritingToolsPatch = gboardPublicResourcePatch("))
         assertTrue(source.contains("name = \"AI Writing Tools\""))
-        assertTrue(source.contains("description = \"啟用 AI 撰寫工具，支援所有語言\\nEnable AI writing tools with support for all languages.\""))
+        assertTrue(source.contains("description = \"Enable AI writing tools with support for all languages.\\n\" +"))
+        assertTrue(source.contains("\"Включает ИИ-инструменты для работы с текстом с поддержкой всех языков.\""))
         assertTrue(source.contains("default = true"))
         assertTrue(source.contains("gboardAiWritingToolsFeatureMarkerPatch"))
         assertTrue(source.contains("gboardAiWritingToolsFlagValuePatch"))
+        assertFalse(source.contains("gboardAiWritingTools1803AutoFixRoutePatch"))
+        assertFalse(source.contains("gboardAiWritingTools1803GenAiRefreshPatch"))
         assertTrue(contributionWiring.contains("gboardAiWritingToolsFlagValuePatch"))
         assertTrue(contributionWiring.contains("gboardAiWritingToolsPreferenceObserverPatch"))
-        assertTrue(contributionWiring.contains("gboardAiWritingToolsEntrancePatch"))
         assertFalse(contributionWiring.contains("gboardAiWritingToolsSettingsVisibilityPatch"))
         assertFalse(contributionWiring.contains("gboardAiWritingToolsSignalPatch"))
         assertFalse(contributionWiring.contains("gboardAiWritingToolsVoiceCommandPatch"))
@@ -55,7 +61,7 @@ class GboardAiWritingToolsPatchRegistrySourceTest {
     @Test
     fun formal1853AdmissionKeepsTypedFlagsAndExactPreferenceObservationOnly() {
         assertEquals(
-            setOf("ai_writing_tools.entrance", "ai_writing_tools.flag", "ai_writing_tools.preference_observer"),
+            setOf("ai_writing_tools.flag", "ai_writing_tools.preference_observer"),
             GboardTargetAdmission.admittedContributionIdsByFeature
                 .getValue("ai_writing_tools"),
         )
@@ -65,10 +71,17 @@ class GboardAiWritingToolsPatchRegistrySourceTest {
                 gboardAiWritingToolsFeatureMarkerPatch,
                 gboardAiWritingToolsFlagValuePatch,
                 gboardAiWritingToolsPreferenceObserverPatch,
-                gboardAiWritingToolsEntrancePatch,
             ),
             gboardAiWritingToolsPatch.dependencies.toList(),
         )
+        val retired = setOf(
+            gboardAiWritingTools1803AutoFixRoutePatch,
+            gboardAiWritingTools1803AutoFixAcceptancePatch,
+            gboardAiWritingTools1803GenAiInitPatch,
+            gboardAiWritingTools1803GenAiRefreshPatch,
+            gboardAiWritingTools1803SmartEditInitPatch,
+        )
+        assertTrue(gboardAiWritingToolsPatch.dependencies.none { it in retired })
     }
 
     @Test
