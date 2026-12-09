@@ -111,6 +111,31 @@ internal enum class RuntimeCallId(internal val encodedAbi: String) {
     SWIPE_DISMISS_RUNTIME_ON_HEADER_TOUCH("Ldev/jason/gboardpatches/extension/swipedismiss/GboardSwipeDismissRuntime;->onHeaderTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z"),
     SYMBOL_FOOTER_ORDER_RUNTIME_REORDER_EXPRESSION_CORPUS_LIST("Ldev/jason/gboardpatches/extension/symbolfooter/GboardSymbolFooterOrderRuntime;->reorderExpressionCorpusList(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"),
     AI_WRITING_TOOLS_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE("Ldev/jason/gboardpatches/extension/writingtools/GboardAiWritingToolsRuntime;->applyOverriddenFlagValue(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"),
+}
+
+internal data class RuntimeAbi(
+    val owner: String,
+    val name: String,
+    val parameters: List<String>,
+    val returnType: String,
+    val isStatic: Boolean,
+) {
+    val descriptor: String
+        get() = parameters.joinToString(prefix = "(", postfix = ")$returnType", separator = "")
+
+    val reference: String
+        get() = "$owner->$name$descriptor"
+
+    companion object {
+        fun decode(encoded: String): RuntimeAbi {
+            val owner = encoded.substringBefore("->")
+            val method = encoded.substringAfter("->")
+            val name = method.substringBefore('(')
+            val parametersDescriptor = method.substringAfter('(').substringBefore(')')
+            return RuntimeAbi(
+                owner = owner,
+                name = name,
+                parameters = decodeTypes(parametersDescriptor),
                 returnType = method.substringAfter(')'),
                 isStatic = true,
             )
