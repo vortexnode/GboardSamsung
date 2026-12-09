@@ -107,7 +107,6 @@ public final class GboardSettingsGroupingTest {
                 "new GboardManualIncognitoSettingsFeature(context)",
                 "new GboardLongPressQuickActionsSettingsFeature(context)",
                 "new GboardEditingAccessPointsSettingsFeature(context)",
-                "new GboardQuickInsertSettingsFeature(context)",
                 "new GboardFloatingWebSearchSettingsFeature(context)",
                 "new GboardCalculatorSettingsFeature(context)",
                 "new GboardSwipeDismissSettingsFeature(context)",
@@ -115,8 +114,6 @@ public final class GboardSettingsGroupingTest {
         assertInOrder(layoutGroupSource.substring(layoutGroupSource.indexOf("Arrays.asList(")),
                 "new GboardCloseProactiveSuggestionsSettingsFeature(context)",
                 "new GboardSymbolFooterOrderSettingsFeature(context)",
-                "new GboardEmojiSizeSettingsFeature(context)",
-                "new GboardAccessPointsMenuSettingsFeature(context)",
                 "new GboardSplitKeyboardSettingsFeature(context)",
                 "new GboardRoundedKeyboardSettingsFeature(context)",
                 "new GboardAccessPointCountSettingsFeature(context)",
@@ -147,8 +144,6 @@ public final class GboardSettingsGroupingTest {
                 "dev.jason.gboardpatches.feature.close_proactive_suggestions"));
         Assert.assertFalse(availabilitySource.contains(
                 "dev.jason.gboardpatches.feature.flow_mode_animation"));
-        Assert.assertTrue(availabilitySource.contains(
-                "dev.jason.gboardpatches.feature.quick_insert"));
         Assert.assertTrue(availabilitySource.contains("FEATURE_ACCESS_POINT_COUNT"));
         Assert.assertTrue(availabilitySource.contains(
                 "dev.jason.gboardpatches.feature.access_point_count"));

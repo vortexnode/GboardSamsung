@@ -197,7 +197,7 @@ private fun MutableMethod.requireSoftKeyTargetShape() {
 }
 
 private fun MutableMethod.requireSupportedSoftKeyStock() {
-    check(GboardVersionBindings.targetVersion in setOf("18.0.3", "18.5.4")) {
+    check(GboardVersionBindings.targetVersion == "18.8.3") {
         "Unsupported Gboard SoftKey stock contract for ${GboardVersionBindings.targetVersion}"
     }
     requireExact1803SoftKeyStockShape()
@@ -209,11 +209,9 @@ private fun MutableMethod.requireExact1803SoftKeyStockShape() {
     check(accessFlags == (AccessFlags.PUBLIC.value or AccessFlags.FINAL.value)) {
         "18.0.3 SoftKey bind access drift in $definingClass->$name"
     }
-    if (GboardVersionBindings.targetVersion == "18.5.4") {
-        check(implementation!!.registerCount == 8 && returnInstructionIndices().size == 2 &&
-            implementation!!.tryBlocks.isNotEmpty()) {
-            "18.5.4 SoftKey bind register/return/exception boundary drift"
-        }
+    check(implementation!!.registerCount == 8 && returnInstructionIndices().size == 1 &&
+        implementation!!.tryBlocks.isNotEmpty()) {
+        "SoftKey bind register/return/exception boundary drift"
     }
     val traceMarkers = instructions.count { instruction ->
         (instruction as? ReferenceInstruction)?.reference?.toString()
@@ -278,7 +276,7 @@ internal fun MutableMethod.applySelectedSoftKeyFamily(
     if (after.isNotEmpty()) {
         val returns = returnInstructionIndices()
         check(returns.isNotEmpty()) { "SoftKey after chain requires at least one normal return" }
-        returns.asReversed().forEach { returnIndex -> addInstructions(returnIndex, after) }
+        returns.asReversed().forEach { returnIndex -> addInstructionsBeforeReturnOnAllPaths(returnIndex, after) }
     }
 }
 

@@ -134,7 +134,7 @@ class GboardAboutPageResourcePatchTest {
         val stockVersion = screen.childElements().last()
         val titleDecoy = document.createElement("Preference").apply {
             setAttributeNS(ANDROID_NS, "android:key", "unrelated_key")
-            setAttributeNS(ANDROID_NS, "android:title", "@string/APKTOOL_RENAMED_0x7f140b3a")
+            setAttributeNS(ANDROID_NS, "android:title", "@string/APKTOOL_RENAMED_0x7f140b33")
         }
         val oldKeyDecoy = document.createElement(ABOUT_PREFERENCE_CLASS).apply {
             setAttributeNS(ANDROID_NS, "android:key", "@string/APKTOOL_RENAMED_0x7f140c23")
@@ -203,7 +203,7 @@ class GboardAboutPageResourcePatchTest {
     fun `mixed raw and sanitized identities are rejected before any mutation`() {
         val document = parse(readFixture())
         document.documentElement.childElements().last().setAttributeNS(
-            ANDROID_NS, "android:title", "@string/string_0x7f140b3a",
+            ANDROID_NS, "android:title", "@string/string_0x7f140b33",
         )
 
         assertRejectedWithoutMutation(document)
@@ -289,13 +289,13 @@ class GboardAboutPageResourcePatchTest {
                 <Preference android:persistent="false" android:title="@string/APKTOOL_RENAMED_0x7f140c1c" android:key="@string/APKTOOL_RENAMED_0x7f140a47" android:summary="@string/APKTOOL_RENAMED_0x7f140c1b">
                     <intent android:targetPackage="" android:action="android.intent.action.MAIN" android:targetClass="com.google.android.libraries.social.licenses.LicenseMenuActivity" />
                 </Preference>
-                <com.google.android.libraries.inputmethod.settings.widget.ExtendedPreference android:persistent="false" android:focusable="false" android:maxLines="100" android:title="@string/APKTOOL_RENAMED_0x7f140b3a" android:selectable="false" android:key="@string/APKTOOL_RENAMED_0x7f140b30" />
+                <com.google.android.libraries.inputmethod.settings.widget.ExtendedPreference android:persistent="false" android:focusable="false" android:maxLines="100" android:title="@string/APKTOOL_RENAMED_0x7f140b33" android:selectable="false" android:key="@string/APKTOOL_RENAMED_0x7f140b29" />
             </PreferenceScreen>
         """
         const val FIXTURE_SHA256 =
             "6789332303973A6D4242BBAFDDD9677DB7E1003615C1E06D8EE40204EF61B927"
-        const val ABOUT_VERSION_KEY_REF = "@string/APKTOOL_RENAMED_0x7f140b30"
-        const val ABOUT_VERSION_SANITIZED_KEY_REF = "@string/string_0x7f140b30"
+        const val ABOUT_VERSION_KEY_REF = "@string/APKTOOL_RENAMED_0x7f140b29"
+        const val ABOUT_VERSION_SANITIZED_KEY_REF = "@string/string_0x7f140b29"
         const val ABOUT_PREFERENCE_CLASS =
             "com.google.android.libraries.inputmethod.settings.widget.ExtendedPreference"
     }

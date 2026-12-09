@@ -28,7 +28,7 @@ internal val gboardClipboardPrunePatch = bytecodePatch(
     execute {
         val mutableMethod = findMutableMethodOrThrow(
             classType = CLIPBOARD_PRUNE_CALLABLE_CLASS,
-            name = "g",
+            name = "h",
             returnType = "V",
             parameterTypes = emptyList()
         )
@@ -36,8 +36,8 @@ internal val gboardClipboardPrunePatch = bytecodePatch(
         val entityExtractMethod = findMutableMethodOrThrow(
             classType = CLIPBOARD_PRUNE_CALLABLE_CLASS,
             name = "c",
-            returnType = "Lxqp;",
-            parameterTypes = listOf("Lfpk;", "Lxqs;")
+            returnType = "Lycb;",
+            parameterTypes = listOf("Lfqz;", "Lyce;")
         )
         entityExtractMethod.applyClipboardSamsungWholeBlockGuard()
     }
@@ -46,13 +46,13 @@ internal val gboardClipboardPrunePatch = bytecodePatch(
 internal fun MutableMethod.applyClipboardPruneDelegate() {
     requireExactClipboardTarget(
         CLIPBOARD_PRUNE_CALLABLE_CLASS,
-        "g",
+        "h",
         "V",
         emptyList(),
     )
     applyVerified(
         VerifiedTransformationPlan(
-            targetName = "$CLIPBOARD_PRUNE_CALLABLE_CLASS->g()V",
+            targetName = "$CLIPBOARD_PRUNE_CALLABLE_CLASS->h()V",
             classify = MutableMethod::classifyClipboardPrune,
             mutate = { method ->
                 method.addInstructions(0, PRUNE_DELEGATE)

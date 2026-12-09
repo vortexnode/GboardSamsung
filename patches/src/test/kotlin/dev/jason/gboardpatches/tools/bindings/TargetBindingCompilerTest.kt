@@ -14,7 +14,7 @@ import org.junit.Test
 class TargetBindingCompilerTest {
     @Test
     fun `dollar members and nested descriptors remain literal Kotlin strings`() {
-        val profile = """{"format":"gboard-version-bindings.v1","target_version":"18.5.4","profile_version":"2.0.0","bindings":{"callback_case":{"kind":"field","class_type":"Lsample/Outer${'$'}Nested;","field_name":"${'$'}cid","field_type":"I","confidence":1},"callback_hook":{"kind":"method","class_type":"Lsample/Outer${'$'}Nested;","method_name":"${'$'}hook","parameter_types":["[Lsample/Outer${'$'}Nested;"],"return_type":"V","confidence":1}}}"""
+        val profile = """{"format":"gboard-version-bindings.v1","target_version":"18.8.3","profile_version":"2.0.0","bindings":{"callback_case":{"kind":"field","class_type":"Lsample/Outer${'$'}Nested;","field_name":"${'$'}cid","field_type":"I","confidence":1},"callback_hook":{"kind":"method","class_type":"Lsample/Outer${'$'}Nested;","method_name":"${'$'}hook","parameter_types":["[Lsample/Outer${'$'}Nested;"],"return_type":"V","confidence":1}}}"""
         val source = compileMatching(profile).kotlinSource
         val escapedDollar = "\\" + '$'
         assertTrue(source.contains("classType = \"Lsample/Outer${escapedDollar}Nested;\""))
@@ -187,7 +187,7 @@ internal object GboardVersionBindings {
         val generated = Files.readString(GENERATED_BINDINGS_PATH, StandardCharsets.UTF_8)
 
         val projection = TargetBindingCompiler.compile(profile, requirements)
-        assertEquals("18.5.4", projection.targetVersion)
+        assertEquals("18.8.3", projection.targetVersion)
         assertEquals(218, profileBindings.size())
         assertEquals(AUTHORITATIVE_SOURCE_SHA256, projection.sourceSha256)
         assertEquals(

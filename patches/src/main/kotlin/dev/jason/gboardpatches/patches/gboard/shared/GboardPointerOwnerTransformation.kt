@@ -117,7 +117,7 @@ private fun Collection<GboardPointerOwnerFeatureSpec>.validatePointerOwnerSpecs(
 }
 
 private fun MutableMethod.requireSupportedPointerOwnerStock() {
-    check(GboardVersionBindings.targetVersion in setOf("18.0.3", "18.5.4")) {
+    check(GboardVersionBindings.targetVersion == "18.8.3") {
         "Unsupported Gboard pointer-owner stock contract for ${GboardVersionBindings.targetVersion}"
     }
     requireExact1803PointerOwnerStockShape()
@@ -177,7 +177,7 @@ private enum class PointerLifecycleRole(val label: String) {
 private fun MutableMethod.requireSupportedPointerLifecycleStock(
     role: PointerLifecycleRole,
 ) {
-    check(GboardVersionBindings.targetVersion in setOf("18.0.3", "18.5.4")) {
+    check(GboardVersionBindings.targetVersion == "18.8.3") {
         "Unsupported Gboard ${role.label} stock contract for ${GboardVersionBindings.targetVersion}"
     }
     requireExact1803PointerLifecycleShape(role)
@@ -192,10 +192,7 @@ private fun MutableMethod.requireExact1803PointerLifecycleShape(role: PointerLif
     when (role) {
         PointerLifecycleRole.FINISH -> {
             val dispatches = instructions.mapNotNull { it.methodReference() }.count { reference ->
-                reference.definingClass == when (GboardVersionBindings.targetVersion) {
-                    "18.5.4" -> "Lqio;"
-                    else -> "Lpvj;"
-                } && reference.name == "f" &&
+                reference.definingClass == "Lqmg;" && reference.name == "f" &&
                     reference.parameterTypes == GboardVersionBindings.gestureDispatch.parameterTypes &&
                     reference.returnType == GboardVersionBindings.gestureDispatch.returnType
             }
@@ -207,21 +204,19 @@ private fun MutableMethod.requireExact1803PointerLifecycleShape(role: PointerLif
             check(parameterTypes == listOf("J") && returnInstructionIndices().isNotEmpty()) {
                 "Pointer cancel shape drift in $definingClass->$name"
             }
-            if (GboardVersionBindings.targetVersion == "18.5.4") {
-                val first = instructions.firstOrNull() as? TwoRegisterInstruction
-                check(implementation!!.registerCount == 4 && instructions.size == 8 &&
-                    instructions[0].opcode == Opcode.IGET_OBJECT &&
-                    first?.registerA == 0 && first.registerB == 1 &&
-                    instructions[0].isFieldReference("Lqin;->q:Lqsl;") &&
-                    instructions[1].opcode == Opcode.IF_EQZ &&
-                    instructions[2].isMethodReference("Lqsl;->a(J)V") &&
-                    instructions[3].isFieldReference("Lqin;->r:Lqio;") &&
-                    instructions[4].isMethodReference("Lqio;->k()V") &&
-                    instructions[5].isLiteralWrite(2, 0) &&
-                    instructions[6].isFieldReference("Lqin;->O:Z") &&
-                    instructions[7].opcode == Opcode.RETURN_VOID) {
-                    "18.5.4 cancel timestamp/delegate/reset sequence drift"
-                }
+            val first = instructions.firstOrNull() as? TwoRegisterInstruction
+            check(implementation!!.registerCount == 4 && instructions.size == 8 &&
+                instructions[0].opcode == Opcode.IGET_OBJECT &&
+                first?.registerA == 0 && first.registerB == 1 &&
+                instructions[0].isFieldReference("Lqmf;->r:Lqwg;") &&
+                instructions[1].opcode == Opcode.IF_EQZ &&
+                instructions[2].isMethodReference("Lqwg;->a(J)V") &&
+                instructions[3].isMethodReference("Lqmf;->Z()V") &&
+                instructions[4].isLiteralWrite(2, 0) &&
+                instructions[5].isFieldReference("Lqmf;->P:Z") &&
+                instructions[6].isFieldReference("Lqmf;->R:Z") &&
+                instructions[7].opcode == Opcode.RETURN_VOID) {
+                "cancel timestamp/reset sequence drift"
             }
         }
         PointerLifecycleRole.RESET -> {
@@ -463,7 +458,7 @@ private fun GboardPointerOwnerTransformationContext.verifyCompleteTransformation
 }
 
 private fun MutableMethod.requireExactPatchedPointerOwnerFingerprint() {
-    check(GboardVersionBindings.targetVersion in setOf("18.0.3", "18.5.4")) {
+    check(GboardVersionBindings.targetVersion == "18.8.3") {
         "Unsupported patched pointer-owner contract for ${GboardVersionBindings.targetVersion}"
     }
     // Exact descriptors, semantic stock checks, selected call order, and

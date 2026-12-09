@@ -1,12 +1,9 @@
 package dev.jason.gboardpatches.patches.gboard.registry
 
 import com.google.gson.JsonParser
-import dev.jason.gboardpatches.patches.gboard.features.packagerename.gboardPackageRenameResourcePatch
-import dev.jason.gboardpatches.patches.gboard.features.packagerename.isValidGboardTargetPackageName
 import dev.jason.gboardpatches.patches.shared.Constants.COMPATIBILITY_GBOARD
-import dev.jason.gboardpatches.patches.shared.Constants.GBOARD_DEFAULT_PATCHED_PACKAGE_NAME
 import dev.jason.gboardpatches.patches.shared.Constants.GBOARD_PACKAGE_NAME
-import dev.jason.gboardpatches.patches.shared.Constants.GBOARD_PATCHED_PACKAGE_NAME
+import dev.jason.gboardpatches.patches.shared.Constants.GBOARD_DEFAULT_PATCHED_PACKAGE_NAME
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -26,42 +23,39 @@ class GboardPackageRenamePatchContractTest {
         assertEquals("Package Rename", patch.name)
         assertEquals(PACKAGE_RENAME_DESCRIPTION, patch.description)
         assertTrue(patch.default)
+        assertEquals(setOf(APP_DISPLAY_NAME_OPTION_KEY, PACKAGE_NAME_OPTION_KEY), patch.options.keys)
+        val packageOption = patch.options[PACKAGE_NAME_OPTION_KEY]
+        assertEquals(PACKAGE_NAME_OPTION_TITLE, packageOption.title)
+        assertEquals(PACKAGE_NAME_OPTION_DESCRIPTION, packageOption.description)
+        assertEquals(GBOARD_DEFAULT_PATCHED_PACKAGE_NAME, packageOption.default)
+        assertEquals(GBOARD_DEFAULT_PATCHED_PACKAGE_NAME, packageOption.value)
+        assertTrue(packageOption.required)
+        assertEquals("kotlin.String", packageOption.type.toString())
         assertEquals(
-            listOf(PACKAGE_NAME_OPTION_KEY, APP_DISPLAY_NAME_OPTION_KEY),
-            patch.options.keys.toList(),
+            linkedMapOf(
+                GBOARD_DEFAULT_PATCHED_PACKAGE_NAME to GBOARD_DEFAULT_PATCHED_PACKAGE_NAME,
+                GBOARD_PACKAGE_NAME to GBOARD_PACKAGE_NAME,
+            ),
+            packageOption.values,
         )
-
-        val packageNameOption = patch.options[PACKAGE_NAME_OPTION_KEY]
-        assertEquals(PACKAGE_NAME_OPTION_TITLE, packageNameOption.title)
-        assertEquals(PACKAGE_NAME_OPTION_DESCRIPTION, packageNameOption.description)
-        assertEquals(GBOARD_DEFAULT_PATCHED_PACKAGE_NAME, packageNameOption.default)
-        assertEquals(GBOARD_DEFAULT_PATCHED_PACKAGE_NAME, packageNameOption.value)
-        assertTrue(packageNameOption.required)
-        assertEquals("kotlin.String", packageNameOption.type.toString())
-        assertEquals(PACKAGE_NAME_PRESETS, packageNameOption.values)
-
-        assertTrue(isValidGboardTargetPackageName(GBOARD_DEFAULT_PATCHED_PACKAGE_NAME))
-        assertTrue(isValidGboardTargetPackageName(GBOARD_PACKAGE_NAME))
-        assertTrue(isValidGboardTargetPackageName("com.example.gboardsamsung"))
-        assertFalse(isValidGboardTargetPackageName("invalid-package"))
-
-        val appDisplayNameOption = patch.options[APP_DISPLAY_NAME_OPTION_KEY]
-        assertEquals(APP_DISPLAY_NAME_OPTION_TITLE, appDisplayNameOption.title)
-        assertEquals(APP_DISPLAY_NAME_OPTION_DESCRIPTION, appDisplayNameOption.description)
-        assertEquals(APP_DISPLAY_NAME_DEFAULT, appDisplayNameOption.default)
-        assertEquals(APP_DISPLAY_NAME_DEFAULT, appDisplayNameOption.value)
-        assertTrue(appDisplayNameOption.required)
-        assertEquals("kotlin.String", appDisplayNameOption.type.toString())
-        assertEquals(APP_DISPLAY_NAME_PRESETS, appDisplayNameOption.values)
-
+        val option = patch.options[APP_DISPLAY_NAME_OPTION_KEY]
+        assertEquals(APP_DISPLAY_NAME_OPTION_DESCRIPTION, option.description)
+        assertEquals(APP_DISPLAY_NAME_DEFAULT, option.default)
+        assertEquals(APP_DISPLAY_NAME_DEFAULT, option.value)
+        assertTrue(option.required)
+        assertEquals("kotlin.String", option.type.toString())
+        assertEquals(APP_DISPLAY_NAME_PRESETS, option.values)
         assertEquals(1, patch.dependencies.size)
-        assertSame(gboardPackageRenameResourcePatch, patch.dependencies.single())
+        assertEquals(
+            "將套件名稱改成可共存安裝的自訂值，選官方套件名稱時不改；" +
+                "改名時僅支援單一 APK 產物，不可搭配原套件名稱的 split APK。",
+            patch.dependencies.single().description,
+        )
         assertEquals("com.google.android.inputmethod.latin", GBOARD_PACKAGE_NAME)
         assertEquals(
-            "gboardsamsung.com.google.android.inputmethod.latin",
+            "dev.jason.com.google.android.inputmethod.latin",
             GBOARD_DEFAULT_PATCHED_PACKAGE_NAME,
         )
-        assertEquals(GBOARD_DEFAULT_PATCHED_PACKAGE_NAME, GBOARD_PATCHED_PACKAGE_NAME)
 
         val compatibilities = checkNotNull(patch.compatibility)
         assertEquals(1, compatibilities.size)
@@ -75,7 +69,7 @@ class GboardPackageRenamePatchContractTest {
     }
 
     @Test
-    fun `active inventory matches registrations with package rename options exactly once`() {
+    fun `active inventory matches registrations with package rename exactly once`() {
         val patches = generatedPublishedPatches()
 
         assertMatchesPublishedRegistrationCount(patches.size)
@@ -87,35 +81,38 @@ class GboardPackageRenamePatchContractTest {
         assertTrue(row.getAsJsonArray("dependencies").isEmpty)
         val options = row.getAsJsonArray("options")
         assertEquals(2, options.size())
-
-        val packageNameOption = options[0].asJsonObject
-        assertEquals(PACKAGE_NAME_OPTION_KEY, packageNameOption.get("key").asString)
-        assertEquals(PACKAGE_NAME_OPTION_TITLE, packageNameOption.get("title").asString)
-        assertEquals(PACKAGE_NAME_OPTION_DESCRIPTION, packageNameOption.get("description").asString)
-        assertEquals(GBOARD_DEFAULT_PATCHED_PACKAGE_NAME, packageNameOption.get("default").asString)
-        assertTrue(packageNameOption.get("required").asBoolean)
-        assertEquals("kotlin.String", packageNameOption.get("type").asString)
+        val option = options
+            .single { it.asJsonObject.get("key").asString == APP_DISPLAY_NAME_OPTION_KEY }
+            .asJsonObject
+        val packageOption = options
+            .single { it.asJsonObject.get("key").asString == PACKAGE_NAME_OPTION_KEY }
+            .asJsonObject
+        assertEquals(PACKAGE_NAME_OPTION_TITLE, packageOption.get("title").asString)
+        assertEquals(PACKAGE_NAME_OPTION_DESCRIPTION, packageOption.get("description").asString)
+        assertEquals(GBOARD_DEFAULT_PATCHED_PACKAGE_NAME, packageOption.get("default").asString)
         assertEquals(
-            PACKAGE_NAME_PRESETS.entries.map { entry -> entry.key to entry.value },
-            packageNameOption.getAsJsonObject("values").entrySet().map { entry ->
+            listOf(
+                GBOARD_DEFAULT_PATCHED_PACKAGE_NAME to GBOARD_DEFAULT_PATCHED_PACKAGE_NAME,
+                GBOARD_PACKAGE_NAME to GBOARD_PACKAGE_NAME,
+            ),
+            packageOption.getAsJsonObject("values").entrySet().map { entry ->
                 entry.key to entry.value.asString
             },
         )
-
-        val appNameOption = options[1].asJsonObject
-        assertEquals(APP_DISPLAY_NAME_OPTION_KEY, appNameOption.get("key").asString)
-        assertEquals(APP_DISPLAY_NAME_OPTION_TITLE, appNameOption.get("title").asString)
-        assertEquals(APP_DISPLAY_NAME_OPTION_DESCRIPTION, appNameOption.get("description").asString)
-        assertEquals(APP_DISPLAY_NAME_DEFAULT, appNameOption.get("default").asString)
-        assertTrue(appNameOption.get("required").asBoolean)
-        assertEquals("kotlin.String", appNameOption.get("type").asString)
+        assertTrue(packageOption.get("required").asBoolean)
+        assertEquals("kotlin.String", packageOption.get("type").asString)
+        assertEquals(APP_DISPLAY_NAME_OPTION_KEY, option.get("key").asString)
+        assertEquals(APP_DISPLAY_NAME_OPTION_TITLE, option.get("title").asString)
+        assertEquals(APP_DISPLAY_NAME_OPTION_DESCRIPTION, option.get("description").asString)
+        assertEquals(APP_DISPLAY_NAME_DEFAULT, option.get("default").asString)
+        assertTrue(option.get("required").asBoolean)
+        assertEquals("kotlin.String", option.get("type").asString)
         assertEquals(
             APP_DISPLAY_NAME_PRESETS.entries.map { entry -> entry.key to entry.value },
-            appNameOption.getAsJsonObject("values").entrySet().map { entry ->
+            option.getAsJsonObject("values").entrySet().map { entry ->
                 entry.key to entry.value.asString
             },
         )
-
         val packages = row.getAsJsonObject("compatiblePackages")
         assertEquals(setOf(GBOARD_PACKAGE_NAME), packages.keySet())
         assertEquals(
@@ -128,7 +125,7 @@ class GboardPackageRenamePatchContractTest {
     fun `package rename adds no runtime binding family or flag factory`() {
         val profile = JsonParser.parseString(readSource(BINDINGS_PROFILE_PATH)).asJsonObject
 
-        assertEquals("18.5.4", profile.get("target_version").asString)
+        assertEquals("18.8.3", profile.get("target_version").asString)
         val bindings = profile.getAsJsonObject("bindings")
         assertFalse(bindings.has("flag_factory"))
         assertTrue(bindings.keySet().none { key -> key.contains("package_rename") })
@@ -149,33 +146,31 @@ class GboardPackageRenamePatchContractTest {
     }
 
     private companion object {
-        const val TARGET_VERSION = "18.5.4.993608717-release-arm64-v8a"
+        const val TARGET_VERSION = "18.8.3.1022711984-release-arm64-v8a"
         const val PACKAGE_RENAME_DESCRIPTION =
-            "Configure the Android package name (default gboardsamsung.com.google.android.inputmethod.latin, " +
-                "official com.google.android.inputmethod.latin, or a custom package ID) and allow a custom app name.\n" +
-                "Позволяет задать имя Android-пакета (по умолчанию gboardsamsung.com.google.android.inputmethod.latin, " +
-                "официальный com.google.android.inputmethod.latin или собственный ID пакета) и пользовательское название приложения."
+            "將套件名稱改成可自訂的值(預設 dev.jason.com...latin)，並可自訂 App 名稱，以便共存安裝\n" +
+                "Rename the package to a configurable name (default dev.jason.com...latin) and " +
+                "allow a custom app name so it can be installed alongside the official Gboard."
         const val PACKAGE_NAME_OPTION_KEY = "package_name"
-        const val PACKAGE_NAME_OPTION_TITLE = "Package name / Имя пакета"
+        const val PACKAGE_NAME_OPTION_TITLE = "套件名稱 / Package name"
         const val PACKAGE_NAME_OPTION_DESCRIPTION =
-            "Android package ID for the patched app: keep the default side-by-side ID, " +
-                "use com.google.android.inputmethod.latin, or enter any valid custom Android package name.\n" +
-                "ID Android-пакета пропатченного приложения: оставьте значение по умолчанию для установки рядом, " +
-                "выберите com.google.android.inputmethod.latin или введите собственное корректное имя пакета."
-        val PACKAGE_NAME_PRESETS = linkedMapOf(
-            GBOARD_DEFAULT_PATCHED_PACKAGE_NAME to GBOARD_DEFAULT_PATCHED_PACKAGE_NAME,
-            GBOARD_PACKAGE_NAME to GBOARD_PACKAGE_NAME,
-        )
+            "必須是有效的 Android 套件名稱。選官方套件名稱 com.google.android.inputmethod.latin " +
+                "時只改 App 名稱、不改套件名稱，無法與官方 Gboard 共存安裝；" +
+                "其他工具改過的套件名稱不受支援。\n" +
+                "Must be a valid Android package name. Choosing the official package " +
+                "com.google.android.inputmethod.latin changes only the app name and keeps the " +
+                "package, so it cannot be installed alongside the official Gboard. " +
+                "Packages renamed by other tools are not supported."
         const val APP_DISPLAY_NAME_OPTION_KEY = "app_display_name"
-        const val APP_DISPLAY_NAME_OPTION_TITLE = "App name / Название приложения"
+        const val APP_DISPLAY_NAME_OPTION_TITLE = "App 名稱 / App name"
         const val APP_DISPLAY_NAME_OPTION_DESCRIPTION = ""
-        const val APP_DISPLAY_NAME_DEFAULT = "GboardSamsung"
+        const val APP_DISPLAY_NAME_DEFAULT = "GboardWu"
         val APP_DISPLAY_NAME_PRESETS = linkedMapOf(
-            "GboardSamsung" to "GboardSamsung",
             "Gboard" to "Gboard",
             "Gboard Dev" to "Gboard Dev",
             "Gboard Patches" to "Gboard Patches",
             "Gboard Mod" to "Gboard Mod",
+            "GboardWu" to "GboardWu",
         )
         const val BINDINGS_PROFILE_PATH =
             "patches/src/main/resources/gboard/gboard-version-bindings.json"

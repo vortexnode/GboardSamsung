@@ -32,8 +32,8 @@ final class GboardClipboardRuntimeSupport {
     static final String TAG = "GboardClipboard";
     static final String LOG_PREFIX = "[gboard-clipboard]";
 
-    static final String CLIPBOARD_LOADER_CALLABLE_CLASS = "fpn";
-    static final String CLIPBOARD_ADAPTER_CLASS = "fqn";
+    static final String CLIPBOARD_LOADER_CALLABLE_CLASS = "frc";
+    static final String CLIPBOARD_ADAPTER_CLASS = "fsc";
     static final String CLIPBOARD_VIEW_HOLDER_CLASS = "fql";
 
     static final long MINUTE_MS = 60_000L;
@@ -49,7 +49,7 @@ final class GboardClipboardRuntimeSupport {
     static final int STOCK_CLIPBOARD_PRUNE_TRIGGER = 120;
     static final int STOCK_CLIPBOARD_GROUP_LIMIT = 5;
     static final int STOCK_CLIPBOARD_CONTENT_MAX_LINES = 5;
-    static final int LAST_VISIBLE_TIMESTAMP_PREF_RES_ID = 0x7f14091c;
+    static final int LAST_VISIBLE_TIMESTAMP_PREF_RES_ID = 0x7f140914;
     static final String[] CURSOR_COUNT_PROJECTION =
             new String[] { "_id", "timestamp", "item_type", "uri" };
     static final String STOCK_SELECTION_RECENT_PINNED_SPECIAL =
@@ -748,7 +748,7 @@ final class GboardClipboardRuntimeSupport {
             Class<?> loaderCallableClass = resolveClass(classLoader,
                     CLIPBOARD_LOADER_CALLABLE_CLASS);
             Class<?> loaderClass = resolveClass(classLoader, "fpo");
-            Class<?> dataHandlerClass = resolveClass(classLoader, "fqx");
+            Class<?> dataHandlerClass = resolveClass(classLoader, "fsl");
             Class<?> adapterClass = resolveClass(classLoader, CLIPBOARD_ADAPTER_CLASS);
             Class<?> clipItemViewHolderClass = resolveClass(classLoader,
                     CLIPBOARD_VIEW_HOLDER_CLASS);

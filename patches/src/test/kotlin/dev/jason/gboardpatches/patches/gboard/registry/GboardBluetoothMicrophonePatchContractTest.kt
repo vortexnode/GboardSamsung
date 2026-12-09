@@ -33,7 +33,7 @@ class GboardBluetoothMicrophonePatchContractTest {
         })
         assertEquals(1, gboardBluetoothMicrophoneFlagValuePatch.dependencies.size)
         assertEquals(
-            "18.5.4.993608717-release-arm64-v8a",
+            "18.8.3.1022711984-release-arm64-v8a",
             patch.compatibility!!.single().targets.single().version,
         )
         assertEquals(
@@ -53,7 +53,7 @@ class GboardBluetoothMicrophonePatchContractTest {
         assertTrue(row.get("use").asBoolean)
         assertEquals(0, row.getAsJsonArray("options").size())
         assertEquals(
-            listOf("18.5.4.993608717-release-arm64-v8a"),
+            listOf("18.8.3.1022711984-release-arm64-v8a"),
             row.getAsJsonObject("compatiblePackages")
                 .getAsJsonArray("com.google.android.inputmethod.latin")
                 .map { it.asString },
@@ -61,18 +61,20 @@ class GboardBluetoothMicrophonePatchContractTest {
     }
 
     @Test
-    fun readmeListsBluetoothMicrophoneAmongVoiceFeatures() {
+    fun readmeUsesConciseBluetoothMicrophoneDescription() {
         val readme = Files.readString(
             repositoryRoot().resolve("README.md"),
             StandardCharsets.UTF_8,
         )
 
-        val voiceFeaturesSection = readme
-            .substringAfter("## Active Patch Catalog (35 patches)")
-            .substringAfter("Language, AI, Suggestions")
-            .substringBefore("</details>")
-
-        assertTrue(voiceFeaturesSection.contains("`Use Bluetooth Microphone`"))
+        assertTrue(readme.contains("<summary><code>Use Bluetooth Microphone</code></summary>"))
+        assertEquals(
+            "Enables the <code>Voice typing &gt; Use Bluetooth microphone</code> setting " +
+                "and its related rollout gate.",
+            readme.lineSequence()
+                .single { it.contains("Voice typing &gt; Use Bluetooth microphone") }
+                .trim(),
+        )
     }
 
     private fun repositoryRoot(): Path {
@@ -84,7 +86,7 @@ class GboardBluetoothMicrophonePatchContractTest {
 
     private companion object {
         const val BLUETOOTH_MICROPHONE_DESCRIPTION =
-            "Enable Voice typing -> Use Bluetooth microphone.\n" +
-                "Включает опцию «Голосовой ввод -> Использовать Bluetooth-микрофон»."
+            "啟用 語音輸入 -> 使用藍芽麥克風\n" +
+                "Enable Voice typing -> Use Bluetooth microphone."
     }
 }

@@ -335,23 +335,33 @@ final class GboardClipboardClearAllButton {
         return view != null && view.getClass().getName().contains("RecyclerView");
     }
 
+    private static boolean isOwnInjectedButton(View view) {
+        if (view == null) {
+            return false;
+        }
+        Object tag = view.getTag();
+        return BUTTON_TAG.equals(tag) || GboardClipboardBackspaceButton.BUTTON_TAG.equals(tag);
+    }
+
     private static boolean hasSelectionCountHeaderText(View view) {
         if (view == null || view.getVisibility() != View.VISIBLE
-                || BUTTON_TAG.equals(view.getTag()) || isRecyclerView(view)) {
+                || isOwnInjectedButton(view) || isRecyclerView(view)) {
             return false;
         }
         if (view instanceof TextView tv && !(view instanceof android.widget.CompoundButton)) {
             CharSequence cs = tv.getText();
             if (cs != null && cs.length() > 0) {
-                String text = cs.toString();
-                for (int i = 0; i < text.length(); i++) {
-                    if (Character.isDigit(text.charAt(i))) {
-                        return true;
-                    }
-                }
+                String text = cs.toString().trim();
                 String lower = text.toLowerCase(Locale.ROOT);
                 if (lower.contains("выбрано") || lower.contains("selected")) {
                     return true;
+                }
+                if (text.length() <= 24) {
+                    for (int i = 0; i < text.length(); i++) {
+                        if (Character.isDigit(text.charAt(i))) {
+                            return true;
+                        }
+                    }
                 }
             }
         }
@@ -372,7 +382,7 @@ final class GboardClipboardClearAllButton {
     }
 
     private static void countHeaderSwitches(View view, int[] counts) {
-        if (view == null || BUTTON_TAG.equals(view.getTag()) || isRecyclerView(view)) {
+        if (view == null || isOwnInjectedButton(view) || isRecyclerView(view)) {
             return;
         }
         if (view instanceof android.widget.CompoundButton && !(view instanceof CheckBox)) {
@@ -391,7 +401,7 @@ final class GboardClipboardClearAllButton {
 
     private static boolean hasVisibleSelectionHeaderControl(View view) {
         if (view == null || view.getVisibility() != View.VISIBLE
-                || BUTTON_TAG.equals(view.getTag()) || isRecyclerView(view)) {
+                || isOwnInjectedButton(view) || isRecyclerView(view)) {
             return false;
         }
         int id = view.getId();
@@ -445,7 +455,7 @@ final class GboardClipboardClearAllButton {
 
     private static boolean hasVisibleSelectionCheckBox(View view) {
         if (view == null || view.getVisibility() != View.VISIBLE
-                || BUTTON_TAG.equals(view.getTag())) {
+                || isOwnInjectedButton(view)) {
             return false;
         }
         if (view instanceof CheckBox) {
