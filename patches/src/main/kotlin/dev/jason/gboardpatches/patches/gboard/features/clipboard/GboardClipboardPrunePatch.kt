@@ -103,12 +103,12 @@ internal fun MutableMethod.applyClipboardSamsungWholeBlockGuard() {
     requireExactClipboardTarget(
         CLIPBOARD_PRUNE_CALLABLE_CLASS,
         "c",
-        "Lxqp;",
-        listOf("Lfpk;", "Lxqs;"),
+        "Lycb;",
+        listOf("Lfqz;", "Lyce;"),
     )
     applyVerified(
         VerifiedTransformationPlan(
-            targetName = "$CLIPBOARD_PRUNE_CALLABLE_CLASS->c(Lfpk;Lxqs;)Lxqp;",
+            targetName = "$CLIPBOARD_PRUNE_CALLABLE_CLASS->c(Lfqz;Lyce;)Lycb;",
             classify = MutableMethod::classifyClipboardSamsungWholeBlockGuard,
             mutate = { method ->
                 method.addInstructions(0, SAMSUNG_WHOLE_BLOCK_DELEGATE)
