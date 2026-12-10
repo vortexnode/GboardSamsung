@@ -120,31 +120,6 @@ public final class GboardMoreSettingsGroupFeature implements GboardPatchesSettin
             rows.add(baseRows.get(i));
         }
 
-        // 5. Built-in Diagnostic Log
-        if (context != null) {
-            boolean ru = "ru".equalsIgnoreCase(
-                    (context.getResources().getConfiguration().getLocales().isEmpty()
-                            ? java.util.Locale.getDefault()
-                            : context.getResources().getConfiguration().getLocales().get(0))
-                            .getLanguage());
-            rows.add(new GboardPatchesSettingsContract.ToggleRow(
-                    ru ? "Диагностический лог" : "Diagnostic log",
-                    ru ? "Записывать события патчей во внутренний файл для отладки."
-                            : "Record patch runtime events to an internal log file for debugging.",
-                    true,
-                    GboardDiagnosticsLog.isEnabled(context),
-                    enabled -> {
-                        GboardDiagnosticsLog.setEnabled(context, enabled);
-                        GboardPatchesSettingsContract.refresh(host);
-                    }));
-            rows.add(new GboardPatchesSettingsContract.CommandRow(
-                    ru ? "Открыть диагностический лог" : "View diagnostic log",
-                    ru ? "Показать записанный лог, скопировать или поделиться."
-                            : "View recorded log, copy, share, or clear.",
-                    true,
-                    () -> GboardDiagnosticsLog.showLogDialog(host, context)));
-        }
-
         return new GboardPatchesSettingsContract.Screen(
                 base.getToolbarTitle(),
                 base.getHeaderBadge(),

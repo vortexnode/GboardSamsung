@@ -71,7 +71,7 @@ internal fun applyGboardAboutPagePatch(aboutDocument: Document) {
         key = "gboard_about_author",
         title = "Author",
         summary = GBOARD_PATCH_AUTHOR,
-        intentUrl = GBOARD_PATCH_AUTHOR_URL
+        intentUrl = GBOARD_PATCH_AUTHOR_URL.ifEmpty { null }
     )
     screen.insertAfter(authorPreference, versionPreference)
 

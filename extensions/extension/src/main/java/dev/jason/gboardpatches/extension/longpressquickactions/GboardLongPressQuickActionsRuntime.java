@@ -59,21 +59,11 @@ public final class GboardLongPressQuickActionsRuntime {
         }
     }
 
-    private static final AtomicInteger DIAG_LOG_COUNT = new AtomicInteger();
-
     public static Object maybePatchMetadata(Object metadata, View softKeyView) {
         metadata = GboardGlobeDragRuntime.maybePatchMetadata(metadata, softKeyView);
         Object incomingMetadata = metadata;
         try {
             boolean enabled = GboardLongPressQuickActionsRuntimeSettings.isEnabled();
-            {
-                String msg = "maybePatchMetadata entered enabled=" + enabled
-                        + " metadata=" + (metadata != null)
-                        + " view=" + (softKeyView != null ? softKeyView.getClass().getSimpleName() : "null");
-                logInfo(DIAG_LOG_COUNT, 5, msg);
-                dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.logThrottled(
-                        softKeyView != null ? softKeyView.getContext() : null, "LongPress", "lp_enter", 5, msg);
-            }
             metadata = metadataForBind(enabled, metadata);
             if (!enabled || metadata == null || isPatchedMetadata(metadata)
                     || Boolean.TRUE.equals(UNPATCHED_METADATA_MARKERS.get(metadata))) {
@@ -112,9 +102,6 @@ public final class GboardLongPressQuickActionsRuntime {
         } catch (Throwable throwable) {
             markUnpatchedSafely(incomingMetadata);
             logError("metadata patch failed", throwable);
-            dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.logThrottled(
-                    softKeyView != null ? softKeyView.getContext() : null, "LongPress", "lp_err", 5,
-                    "err=" + throwable);
             return incomingMetadata;
         }
     }

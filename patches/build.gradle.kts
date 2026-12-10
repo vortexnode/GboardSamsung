@@ -196,7 +196,7 @@ patches {
         name = "GboardSamsung"
         description = "Samsung-style Morphe patches for Gboard."
         source = "https://github.com/vortexnode/GboardSamsung"
-        author = "vortexnode"
+        author = "Jason Wu, modified by Vortex Node"
         contact = "https://github.com/vortexnode/GboardSamsung/issues"
         website = "https://github.com/vortexnode/GboardSamsung"
         license = "GPLv3"

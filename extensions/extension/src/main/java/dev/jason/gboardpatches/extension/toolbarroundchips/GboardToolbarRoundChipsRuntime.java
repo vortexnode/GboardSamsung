@@ -99,20 +99,12 @@ public final class GboardToolbarRoundChipsRuntime {
     private GboardToolbarRoundChipsRuntime() {}
 
     /** Separate after-stock runtime entry point for bound SoftKeyView instances. */
-    private static final java.util.concurrent.atomic.AtomicInteger DIAG_LOG_COUNT =
-            new java.util.concurrent.atomic.AtomicInteger();
-
     public static void afterSoftKeyBind(View softKeyView) {
         if (softKeyView == null) return;
         try {
             boolean enabled = settingEnabledPredicate.test(softKeyView);
-            dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.logThrottled(
-                    softKeyView.getContext(), "ToolbarChips", "tc_enter", 5,
-                    "afterSoftKeyBind enabled=" + enabled);
             applyToSoftKeyView(softKeyView, enabled);
-        } catch (Throwable t) {
-            dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.logThrottled(
-                    softKeyView.getContext(), "ToolbarChips", "tc_err", 3, "err=" + t);
+        } catch (Throwable ignored) {
             // Decorative toolbar chips must never disrupt key binding or keyboard stability.
         }
         try {
