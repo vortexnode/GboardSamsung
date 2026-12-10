@@ -106,12 +106,13 @@ public final class GboardToolbarRoundChipsRuntime {
         if (softKeyView == null) return;
         try {
             boolean enabled = settingEnabledPredicate.test(softKeyView);
-            if (DIAG_LOG_COUNT.getAndIncrement() < 5) {
-                dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.log(
-                        softKeyView.getContext(), "ToolbarChips", "afterSoftKeyBind enabled=" + enabled);
-            }
+            dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.logThrottled(
+                    softKeyView.getContext(), "ToolbarChips", "tc_enter", 5,
+                    "afterSoftKeyBind enabled=" + enabled);
             applyToSoftKeyView(softKeyView, enabled);
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.logThrottled(
+                    softKeyView.getContext(), "ToolbarChips", "tc_err", 3, "err=" + t);
             // Decorative toolbar chips must never disrupt key binding or keyboard stability.
         }
         try {

@@ -45,6 +45,10 @@ public final class GboardSmoothSuggestionsRuntime {
             if (!isCandidateView(softKeyView)) {
                 return;
             }
+            dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.logThrottled(
+                    softKeyView.getContext(), "SmoothSug", "ss_cand", 5,
+                    "candidate enabled=" + GboardToolbarRoundChipsSettings.isSmoothSuggestionsEnabled(softKeyView.getContext())
+                    + " attached=" + softKeyView.isAttachedToWindow() + " w=" + softKeyView.getWidth());
             if (!GboardToolbarRoundChipsSettings.isSmoothSuggestionsEnabled(softKeyView.getContext())) {
                 resetState(softKeyView);
                 return;

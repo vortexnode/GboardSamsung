@@ -41,6 +41,7 @@ public final class GboardDiagnosticsLog {
     private static final long CACHE_TTL_MS = 1000L;
     private static final Object FILE_LOCK = new Object();
 
+    private static final java.util.Map<String, Integer> THROTTLE_COUNTS = new java.util.HashMap<>();
     private static volatile Context cachedAppContext;
     private static volatile boolean cachedEnabled = false;
     private static volatile long cachedAtMs = -1L;
@@ -79,6 +80,9 @@ public final class GboardDiagnosticsLog {
         cachedEnabled = enabled;
         cachedAtMs = SystemClock.elapsedRealtime();
         if (enabled) {
+            synchronized (THROTTLE_COUNTS) {
+                THROTTLE_COUNTS.clear();
+            }
             appendLine(ctx, "DiagLog", "Diagnostic logging enabled ("
                     + Build.MODEL + ", Android " + Build.VERSION.RELEASE + ")");
         }
@@ -93,11 +97,33 @@ public final class GboardDiagnosticsLog {
             Log.i("GboardPatches", "[" + tag + "] " + message);
         } catch (Throwable ignored) {
         }
-        Context ctx = resolveContext(context);
-        if (ctx == null || !isEnabled(ctx)) {
-            return;
+        try {
+            Context ctx = resolveContext(context);
+            if (ctx == null || !isEnabled(ctx)) {
+                return;
+            }
+            appendLine(ctx, tag, message);
+        } catch (Throwable ignored) {
         }
-        appendLine(ctx, tag, message);
+    }
+
+    public static void logThrottled(
+            Context context, String tag, String key, int maxCount, String message) {
+        try {
+            Context ctx = resolveContext(context);
+            if (ctx == null || !isEnabled(ctx)) {
+                return;
+            }
+            synchronized (THROTTLE_COUNTS) {
+                int current = THROTTLE_COUNTS.getOrDefault(key, 0);
+                if (current >= maxCount) {
+                    return;
+                }
+                THROTTLE_COUNTS.put(key, current + 1);
+            }
+            log(ctx, tag, message);
+        } catch (Throwable ignored) {
+        }
     }
 
     public static void clear(Context context) {

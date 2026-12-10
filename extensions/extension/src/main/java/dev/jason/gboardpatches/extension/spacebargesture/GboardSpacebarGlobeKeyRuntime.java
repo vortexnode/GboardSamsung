@@ -42,18 +42,17 @@ public final class GboardSpacebarGlobeKeyRuntime {
             boolean hideEnabled = GboardSpacebarGestureSettings.isHideLanguageSwitchKeyEnabled(
                     softKeyView.getContext());
             boolean isLang = isLanguageSwitchSoftKey(softKeyView);
-            if (isLang || DIAG_LOG_COUNT.get() < 3) {
-                if (DIAG_LOG_COUNT.getAndIncrement() < 8) {
-                    dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.log(
-                            softKeyView.getContext(), "GlobeKey",
-                            "afterSoftKeyBind isLang=" + isLang + " hideEnabled=" + hideEnabled);
-                }
-            }
+            dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.logThrottled(
+                    softKeyView.getContext(), "GlobeKey",
+                    isLang ? "gk_lang" : "gk_any", isLang ? 5 : 2,
+                    "afterSoftKeyBind isLang=" + isLang + " hideEnabled=" + hideEnabled);
             applyToSoftKeyView(
                     softKeyView,
                     isLang,
                     hideEnabled);
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.logThrottled(
+                    softKeyView.getContext(), "GlobeKey", "gk_err", 3, "err=" + t);
             // SoftKey bind hooks must never crash keyboard inflation or layout transitions.
         }
     }

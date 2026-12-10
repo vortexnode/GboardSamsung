@@ -85,10 +85,19 @@ final class GboardClipboardClearAllButton {
                 }
                 return;
             }
-            if (DIAG_LOG_COUNT.getAndIncrement() < 5) {
+            {
                 ViewGroup scope = findHeaderScope(headerContainer, root, recycler);
                 boolean sel = isSelectionModeActive(headerContainer, scope, recycler);
-                dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.log(context, "ClipboardClearAll", "[clear-all-diag] container=" + headerContainer.getClass().getSimpleName()
+                String idName = "none";
+                try {
+                    if (headerContainer.getId() != View.NO_ID && headerContainer.getId() != 0) {
+                        idName = headerContainer.getResources().getResourceEntryName(headerContainer.getId());
+                    }
+                } catch (Throwable ignored) {}
+                dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.logThrottled(
+                        context, "ClipboardClearAll", "clear_all_sync", 5,
+                        "[clear-all-diag] container=" + headerContainer.getClass().getSimpleName()
+                        + " id=" + idName
                         + " children=" + headerContainer.getChildCount()
                         + " sel=" + sel
                         + " hdrCtrl=" + hasVisibleSelectionHeaderControl(scope != null ? scope : headerContainer)
@@ -644,21 +653,30 @@ final class GboardClipboardClearAllButton {
     private static ViewGroup findClipboardRoot(View recycler) {
         View current = recycler;
         ViewGroup topCandidate = null;
+        List<ViewGroup> ancestors = new ArrayList<>();
         for (int depth = 0; depth < 10 && current != null; depth++) {
             if (current.getParent() instanceof ViewGroup parent) {
                 topCandidate = parent;
-                if (findHeaderButtonContainer(parent, recycler) != null) {
-                    return parent;
-                }
+                ancestors.add(parent);
                 current = parent;
             } else {
                 break;
             }
         }
+        for (ViewGroup parent : ancestors) {
+            if (findNamedHeaderButtonContainer(parent, recycler) != null) {
+                return parent;
+            }
+        }
+        for (ViewGroup parent : ancestors) {
+            if (findHorizontalHeaderGroup(parent, recycler) != null) {
+                return parent;
+            }
+        }
         return topCandidate;
     }
 
-    private static ViewGroup findHeaderButtonContainer(ViewGroup root, View recycler) {
+    private static ViewGroup findNamedHeaderButtonContainer(ViewGroup root, View recycler) {
         View named = findViewByResourceNameHint(
                 root,
                 "key_pos_clipboard_icons",
@@ -671,6 +689,14 @@ final class GboardClipboardClearAllButton {
         }
         if (named != null && named.getParent() instanceof ViewGroup parent && !containsView(parent, recycler)) {
             return parent;
+        }
+        return null;
+    }
+
+    private static ViewGroup findHeaderButtonContainer(ViewGroup root, View recycler) {
+        ViewGroup named = findNamedHeaderButtonContainer(root, recycler);
+        if (named != null) {
+            return named;
         }
         return findHorizontalHeaderGroup(root, recycler);
     }

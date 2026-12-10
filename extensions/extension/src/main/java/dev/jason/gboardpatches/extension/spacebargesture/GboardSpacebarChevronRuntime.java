@@ -67,15 +67,14 @@ public final class GboardSpacebarChevronRuntime {
         try {
             boolean isSpaceKey = spaceKeyPredicate.test(softKeyView);
             boolean enabled = settingEnabledPredicate.test(softKeyView);
-            if (isSpaceKey || DIAG_LOG_COUNT.get() < 3) {
-                if (DIAG_LOG_COUNT.getAndIncrement() < 8) {
-                    dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.log(
-                            softKeyView.getContext(), "SpaceChevron",
-                            "afterSoftKeyBind isSpaceKey=" + isSpaceKey + " enabled=" + enabled);
-                }
-            }
+            dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.logThrottled(
+                    softKeyView.getContext(), "SpaceChevron",
+                    isSpaceKey ? "sc_space" : "sc_any", isSpaceKey ? 5 : 2,
+                    "afterSoftKeyBind isSpaceKey=" + isSpaceKey + " enabled=" + enabled);
             applyToSoftKeyView(softKeyView, isSpaceKey, enabled);
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.logThrottled(
+                    softKeyView.getContext(), "SpaceChevron", "sc_err", 3, "err=" + t);
             // A decorative feature must never break Gboard's key binding or layout.
         }
     }
