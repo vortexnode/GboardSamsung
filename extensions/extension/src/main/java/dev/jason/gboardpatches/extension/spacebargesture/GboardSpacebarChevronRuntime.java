@@ -59,11 +59,21 @@ public final class GboardSpacebarChevronRuntime {
     private GboardSpacebarChevronRuntime() {}
 
     /** Separate after-stock runtime entry point for the bound SoftKeyView. */
+    private static final java.util.concurrent.atomic.AtomicInteger DIAG_LOG_COUNT =
+            new java.util.concurrent.atomic.AtomicInteger();
+
     public static void afterSoftKeyBind(View softKeyView) {
         if (softKeyView == null) return;
         try {
             boolean isSpaceKey = spaceKeyPredicate.test(softKeyView);
             boolean enabled = settingEnabledPredicate.test(softKeyView);
+            if (isSpaceKey || DIAG_LOG_COUNT.get() < 3) {
+                if (DIAG_LOG_COUNT.getAndIncrement() < 8) {
+                    dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.log(
+                            softKeyView.getContext(), "SpaceChevron",
+                            "afterSoftKeyBind isSpaceKey=" + isSpaceKey + " enabled=" + enabled);
+                }
+            }
             applyToSoftKeyView(softKeyView, isSpaceKey, enabled);
         } catch (Throwable ignored) {
             // A decorative feature must never break Gboard's key binding or layout.

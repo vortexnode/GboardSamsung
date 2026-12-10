@@ -31,6 +31,9 @@ public final class GboardSpacebarGlobeKeyRuntime {
     /**
      * Runtime ABI entry point invoked by the SoftKey family composer ({@code after_stock}).
      */
+    private static final java.util.concurrent.atomic.AtomicInteger DIAG_LOG_COUNT =
+            new java.util.concurrent.atomic.AtomicInteger();
+
     public static void afterSoftKeyBind(View softKeyView) {
         if (softKeyView == null) {
             return;
@@ -38,9 +41,17 @@ public final class GboardSpacebarGlobeKeyRuntime {
         try {
             boolean hideEnabled = GboardSpacebarGestureSettings.isHideLanguageSwitchKeyEnabled(
                     softKeyView.getContext());
+            boolean isLang = isLanguageSwitchSoftKey(softKeyView);
+            if (isLang || DIAG_LOG_COUNT.get() < 3) {
+                if (DIAG_LOG_COUNT.getAndIncrement() < 8) {
+                    dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.log(
+                            softKeyView.getContext(), "GlobeKey",
+                            "afterSoftKeyBind isLang=" + isLang + " hideEnabled=" + hideEnabled);
+                }
+            }
             applyToSoftKeyView(
                     softKeyView,
-                    isLanguageSwitchSoftKey(softKeyView),
+                    isLang,
                     hideEnabled);
         } catch (Throwable ignored) {
             // SoftKey bind hooks must never crash keyboard inflation or layout transitions.

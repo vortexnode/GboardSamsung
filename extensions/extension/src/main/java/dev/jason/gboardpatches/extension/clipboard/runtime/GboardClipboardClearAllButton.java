@@ -49,6 +49,9 @@ final class GboardClipboardClearAllButton {
     private GboardClipboardClearAllButton() {
     }
 
+    private static final java.util.concurrent.atomic.AtomicInteger DIAG_LOG_COUNT =
+            new java.util.concurrent.atomic.AtomicInteger();
+
     static void sync(
             View recycler,
             Context context,
@@ -60,10 +63,16 @@ final class GboardClipboardClearAllButton {
         try {
             ViewGroup root = findClipboardRoot(recycler);
             if (root == null) {
+                if (DIAG_LOG_COUNT.getAndIncrement() < 5) {
+                    dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.log(context, "ClipboardClearAll", "[clear-all-diag] root=null enabled=" + enabled);
+                }
                 return;
             }
             View existing = findTaggedView(root, BUTTON_TAG);
             if (!enabled) {
+                if (DIAG_LOG_COUNT.getAndIncrement() < 5) {
+                    dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.log(context, "ClipboardClearAll", "[clear-all-diag] enabled=false");
+                }
                 if (existing != null && existing.getParent() instanceof ViewGroup parent) {
                     parent.removeView(existing);
                 }
@@ -71,7 +80,21 @@ final class GboardClipboardClearAllButton {
             }
             ViewGroup headerContainer = findHeaderButtonContainer(root, recycler);
             if (headerContainer == null) {
+                if (DIAG_LOG_COUNT.getAndIncrement() < 5) {
+                    dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.log(context, "ClipboardClearAll", "[clear-all-diag] headerContainer=null root=" + root.getClass().getSimpleName());
+                }
                 return;
+            }
+            if (DIAG_LOG_COUNT.getAndIncrement() < 5) {
+                ViewGroup scope = findHeaderScope(headerContainer, root, recycler);
+                boolean sel = isSelectionModeActive(headerContainer, scope, recycler);
+                dev.jason.gboardpatches.extension.settings.GboardDiagnosticsLog.log(context, "ClipboardClearAll", "[clear-all-diag] container=" + headerContainer.getClass().getSimpleName()
+                        + " children=" + headerContainer.getChildCount()
+                        + " sel=" + sel
+                        + " hdrCtrl=" + hasVisibleSelectionHeaderControl(scope != null ? scope : headerContainer)
+                        + " hdrText=" + hasSelectionCountHeaderText(scope != null ? scope : headerContainer)
+                        + " swHidden=" + isMasterSwitchHiddenInHeader(scope != null ? scope : headerContainer)
+                        + " chkBox=" + hasVisibleSelectionCheckBox(recycler));
             }
             int iconColor = resolveHeaderIconColor(headerContainer, context);
             if (existing instanceof ImageButton button) {
