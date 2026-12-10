@@ -570,11 +570,10 @@ final class GboardClipboardClearAllButton {
     private static ViewGroup findClipboardRoot(View recycler) {
         View current = recycler;
         ViewGroup topCandidate = null;
-        for (int depth = 0; depth < 8 && current != null; depth++) {
+        for (int depth = 0; depth < 10 && current != null; depth++) {
             if (current.getParent() instanceof ViewGroup parent) {
                 topCandidate = parent;
-                Object tag = parent.getTag();
-                if (tag instanceof String s && s.contains("keyboard-base-area")) {
+                if (findHeaderButtonContainer(parent, recycler) != null) {
                     return parent;
                 }
                 current = parent;
@@ -586,7 +585,13 @@ final class GboardClipboardClearAllButton {
     }
 
     private static ViewGroup findHeaderButtonContainer(ViewGroup root, View recycler) {
-        View named = findViewByResourceNameHint(root, "clipboard_header", "header_buttons", "edit_button");
+        View named = findViewByResourceNameHint(
+                root,
+                "key_pos_clipboard_icons",
+                "clipboard_icons",
+                "clipboard_header",
+                "header_buttons",
+                "edit_button");
         if (named instanceof ViewGroup vg && !containsView(vg, recycler)) {
             return vg;
         }
