@@ -18,6 +18,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -196,11 +197,21 @@ public final class GboardDiagnosticsLog {
         }
     }
 
+    private static byte[] readStreamBytes(FileInputStream fis) throws java.io.IOException {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        byte[] buf = new byte[4096];
+        int n;
+        while ((n = fis.read(buf)) != -1) {
+            baos.write(buf, 0, n);
+        }
+        return baos.toByteArray();
+    }
+
     private static void trimFile(File file) {
         try {
             byte[] data;
             try (FileInputStream fis = new FileInputStream(file)) {
-                data = fis.readAllBytes();
+                data = readStreamBytes(fis);
             }
             int half = data.length / 2;
             int newline = half;
@@ -226,7 +237,7 @@ public final class GboardDiagnosticsLog {
                     return "";
                 }
                 try (FileInputStream fis = new FileInputStream(file)) {
-                    return new String(fis.readAllBytes(), StandardCharsets.UTF_8);
+                    return new String(readStreamBytes(fis), StandardCharsets.UTF_8);
                 }
             } catch (Throwable ignored) {
                 return "";
