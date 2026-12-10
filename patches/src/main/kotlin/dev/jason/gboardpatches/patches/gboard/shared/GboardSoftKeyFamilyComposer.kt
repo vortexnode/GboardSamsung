@@ -107,7 +107,7 @@ internal fun gboardSoftKeyFamilyFeaturePatch(
         val target = ownerClass.resolveSoftKeyTargetForPreflight()
         val previouslyApplied = GboardSoftKeyFamilyAppliedStore.get(this)
         if (previouslyApplied.isNotEmpty() && ownerClass.hasAnySoftKeyFamilyState(target)) {
-            target.stripAppliedSoftKeyFamilySlots(previouslyApplied)
+            target.stripExpectedSoftKeyFamilySlots(previouslyApplied)
         }
         gboardSoftKeyFamilyTransformation.apply(ownerClass, current)
         GboardSoftKeyFamilyAppliedStore.set(this, current)
@@ -363,7 +363,7 @@ private fun MutableClass.verifyExactSoftKeyFamilyState(
     }
 }
 
-private fun MutableMethod.stripAppliedSoftKeyFamilySlots(
+private fun MutableMethod.stripExpectedSoftKeyFamilySlots(
     selected: Set<GboardSoftKeyFamilyFeature>,
 ) {
     val beforeInstructionCount = selected.sumOf { feature -> feature.beforeInstructionCount() }
@@ -382,27 +382,6 @@ private fun MutableMethod.stripAppliedSoftKeyFamilySlots(
             if (nopIndex >= 0 && implementation!!.instructions[nopIndex].opcode == Opcode.NOP) {
                 replaceInstruction(nopIndex, "return v$reg")
                 implementation!!.removeInstruction(nopIndex + 1)
-            }
-        }
-    }
-    check(implementation!!.instructions.size >= beforeInstructionCount) {
-        "Incomplete SoftKey before chain"
-    }
-    repeat(beforeInstructionCount) { implementation!!.removeInstruction(0) }
-}
-
-private fun MutableMethod.stripExpectedSoftKeyFamilySlots(
-    selected: Set<GboardSoftKeyFamilyFeature>,
-) {
-    val beforeInstructionCount = selected.sumOf { feature -> feature.beforeInstructionCount() }
-    val afterInstructionCount = selected.sumOf { feature ->
-        if (feature.afterOrder != null) feature.afterRuntimeCalls.size else 0
-    }
-    if (afterInstructionCount > 0) {
-        returnInstructionIndices().asReversed().forEach { returnIndex ->
-            check(returnIndex >= afterInstructionCount) { "Incomplete SoftKey after chain" }
-            repeat(afterInstructionCount) {
-                implementation!!.removeInstruction(returnIndex - afterInstructionCount)
             }
         }
     }
