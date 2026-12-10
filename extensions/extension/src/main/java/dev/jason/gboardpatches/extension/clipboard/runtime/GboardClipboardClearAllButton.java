@@ -87,16 +87,18 @@ final class GboardClipboardClearAllButton {
                     attachButton(headerContainer, button);
                 }
                 button.setOnClickListener(v -> clearUnpinnedItems(context, recycler, support));
-                updateButtonVisibility(button, headerContainer, root);
-                installSelectionWatcher(button, headerContainer, root);
+                ViewGroup headerScope = findHeaderScope(headerContainer, root, recycler);
+                updateButtonVisibility(button, headerContainer, headerScope, recycler);
+                installSelectionWatcher(button, headerContainer, headerScope, recycler);
                 return;
             }
             ImageButton button = createButton(context, iconColor,
                     () -> clearUnpinnedItems(context, recycler, support));
             applySiblingChipStyle(headerContainer, button, iconColor);
             attachButton(headerContainer, button);
-            updateButtonVisibility(button, headerContainer, root);
-            installSelectionWatcher(button, headerContainer, root);
+            ViewGroup headerScope = findHeaderScope(headerContainer, root, recycler);
+            updateButtonVisibility(button, headerContainer, headerScope, recycler);
+            installSelectionWatcher(button, headerContainer, headerScope, recycler);
         } catch (Throwable ignored) {
             // Never disrupt Gboard's stock clipboard layout.
         }
@@ -305,10 +307,15 @@ final class GboardClipboardClearAllButton {
 
     static void updateButtonVisibility(
             View button, ViewGroup headerContainer, ViewGroup root) {
+        updateButtonVisibility(button, headerContainer, root, null);
+    }
+
+    static void updateButtonVisibility(
+            View button, ViewGroup headerContainer, ViewGroup headerScope, View recycler) {
         if (button == null || headerContainer == null) {
             return;
         }
-        boolean selectionActive = isSelectionModeActive(headerContainer, root);
+        boolean selectionActive = isSelectionModeActive(headerContainer, headerScope, recycler);
         int desired = selectionActive ? View.GONE : View.VISIBLE;
         if (button.getVisibility() != desired) {
             button.setVisibility(desired);
@@ -316,7 +323,12 @@ final class GboardClipboardClearAllButton {
     }
 
     static boolean isSelectionModeActive(ViewGroup headerContainer, ViewGroup root) {
-        ViewGroup scanRoot = root != null ? root : headerContainer;
+        return isSelectionModeActive(headerContainer, root, null);
+    }
+
+    static boolean isSelectionModeActive(
+            ViewGroup headerContainer, ViewGroup headerScope, View recycler) {
+        ViewGroup scanRoot = headerScope != null ? headerScope : headerContainer;
         if (scanRoot != null) {
             if (hasVisibleSelectionHeaderControl(scanRoot)) {
                 return true;
@@ -328,7 +340,33 @@ final class GboardClipboardClearAllButton {
                 return true;
             }
         }
-        return root != null && hasVisibleSelectionCheckBox(root);
+        View checkBoxRoot = recycler != null ? recycler : headerScope;
+        return checkBoxRoot != null && hasVisibleSelectionCheckBox(checkBoxRoot);
+    }
+
+    private static ViewGroup findHeaderScope(
+            ViewGroup headerContainer, ViewGroup fallbackRoot, View recycler) {
+        if (headerContainer == null) {
+            return fallbackRoot;
+        }
+        ViewGroup best = headerContainer;
+        View current = headerContainer;
+        for (int depth = 0; depth < 3 && current != null; depth++) {
+            if (current.getParent() instanceof ViewGroup parent) {
+                if (recycler != null && containsView(parent, recycler)) {
+                    break;
+                }
+                best = parent;
+                Object tag = parent.getTag();
+                if (tag instanceof String s && s.contains("keyboard-header-area")) {
+                    return parent;
+                }
+                current = parent;
+            } else {
+                break;
+            }
+        }
+        return best;
     }
 
     private static boolean isRecyclerView(View view) {
@@ -473,15 +511,21 @@ final class GboardClipboardClearAllButton {
 
     static void installSelectionWatcher(
             ImageButton button, ViewGroup headerContainer, ViewGroup root) {
+        installSelectionWatcher(button, headerContainer, root, null);
+    }
+
+    static void installSelectionWatcher(
+            ImageButton button, ViewGroup headerContainer, ViewGroup headerScope, View recycler) {
         SelectionModeWatcher existing;
         synchronized (WATCHERS) {
             existing = WATCHERS.get(button);
         }
         if (existing != null) {
-            existing.updateTargets(headerContainer, root);
+            existing.updateTargets(headerContainer, headerScope, recycler);
             return;
         }
-        SelectionModeWatcher watcher = new SelectionModeWatcher(button, headerContainer, root);
+        SelectionModeWatcher watcher = new SelectionModeWatcher(
+                button, headerContainer, headerScope, recycler);
         synchronized (WATCHERS) {
             WATCHERS.put(button, watcher);
         }
@@ -498,17 +542,24 @@ final class GboardClipboardClearAllButton {
         private final ImageButton button;
         private ViewGroup headerContainer;
         private ViewGroup root;
+        private View recycler;
         private ViewTreeObserver observedTree;
 
-        SelectionModeWatcher(ImageButton button, ViewGroup headerContainer, ViewGroup root) {
+        SelectionModeWatcher(
+                ImageButton button,
+                ViewGroup headerContainer,
+                ViewGroup root,
+                View recycler) {
             this.button = button;
             this.headerContainer = headerContainer;
             this.root = root;
+            this.recycler = recycler;
         }
 
-        void updateTargets(ViewGroup headerContainer, ViewGroup root) {
+        void updateTargets(ViewGroup headerContainer, ViewGroup root, View recycler) {
             this.headerContainer = headerContainer;
             this.root = root;
+            this.recycler = recycler;
             if (button.isAttachedToWindow()) {
                 register();
             }
@@ -539,7 +590,7 @@ final class GboardClipboardClearAllButton {
         @Override
         public void onViewAttachedToWindow(View v) {
             register();
-            updateButtonVisibility(button, headerContainer, root);
+            updateButtonVisibility(button, headerContainer, root, recycler);
         }
 
         @Override
@@ -550,7 +601,7 @@ final class GboardClipboardClearAllButton {
         @Override
         public void onGlobalLayout() {
             try {
-                updateButtonVisibility(button, headerContainer, root);
+                updateButtonVisibility(button, headerContainer, root, recycler);
             } catch (Throwable ignored) {
                 // Never disrupt clipboard layout passes.
             }
@@ -559,7 +610,7 @@ final class GboardClipboardClearAllButton {
         @Override
         public boolean onPreDraw() {
             try {
-                updateButtonVisibility(button, headerContainer, root);
+                updateButtonVisibility(button, headerContainer, root, recycler);
             } catch (Throwable ignored) {
                 // Never disrupt clipboard draw passes.
             }
