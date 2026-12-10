@@ -1,6 +1,7 @@
 package dev.jason.gboardpatches.patches.gboard.shared
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
@@ -101,7 +102,15 @@ internal fun gboardSoftKeyFamilyFeaturePatch(
     dependsOn(gboardSoftKeyFamilyComposerPatch)
 
     execute {
-        GboardSoftKeyFamilyFeatureSelections.add(this, feature)
+        val current = GboardSoftKeyFamilyFeatureSelections.addAndGet(this, feature)
+        val ownerClass = GboardVersionBindings.softKeyBind.ownerClass(this)
+        val target = ownerClass.resolveSoftKeyTargetForPreflight()
+        val previouslyApplied = GboardSoftKeyFamilyAppliedStore.get(this)
+        if (previouslyApplied.isNotEmpty() && ownerClass.hasAnySoftKeyFamilyState(target)) {
+            target.stripAppliedSoftKeyFamilySlots(previouslyApplied)
+        }
+        gboardSoftKeyFamilyTransformation.apply(ownerClass, current)
+        GboardSoftKeyFamilyAppliedStore.set(this, current)
     }
 }
 
@@ -120,12 +129,38 @@ internal class GboardSoftKeyFamilySelectionStore<K : Any> {
 
 private object GboardSoftKeyFamilyFeatureSelections {
     private val store = GboardSoftKeyFamilySelectionStore<BytecodePatchContext>()
+    private val snapshotByContext = WeakHashMap<BytecodePatchContext, MutableSet<GboardSoftKeyFamilyFeature>>()
 
-    fun add(context: BytecodePatchContext, feature: GboardSoftKeyFamilyFeature) =
+    @Synchronized
+    fun add(context: BytecodePatchContext, feature: GboardSoftKeyFamilyFeature) {
         store.add(context, feature)
+        snapshotByContext.getOrPut(context) { linkedSetOf() }.add(feature)
+    }
+
+    @Synchronized
+    fun addAndGet(
+        context: BytecodePatchContext,
+        feature: GboardSoftKeyFamilyFeature,
+    ): Set<GboardSoftKeyFamilyFeature> {
+        add(context, feature)
+        return snapshotByContext[context]?.toSet().orEmpty()
+    }
 
     fun take(context: BytecodePatchContext): Collection<GboardSoftKeyFamilyFeature> =
         store.take(context)
+}
+
+private object GboardSoftKeyFamilyAppliedStore {
+    private val appliedByContext = WeakHashMap<BytecodePatchContext, Set<GboardSoftKeyFamilyFeature>>()
+
+    @Synchronized
+    fun get(context: BytecodePatchContext): Set<GboardSoftKeyFamilyFeature> =
+        appliedByContext[context].orEmpty()
+
+    @Synchronized
+    fun set(context: BytecodePatchContext, features: Set<GboardSoftKeyFamilyFeature>) {
+        appliedByContext[context] = features.toSet()
+    }
 }
 
 private data class GboardSoftKeyFamilyTransformationPlan(
@@ -326,6 +361,34 @@ private fun MutableClass.verifyExactSoftKeyFamilyState(
     check(actualTarget.gboardStructuralFingerprint() == expectedTarget.gboardStructuralFingerprint()) {
         "Malformed SoftKey-family target transformation"
     }
+}
+
+private fun MutableMethod.stripAppliedSoftKeyFamilySlots(
+    selected: Set<GboardSoftKeyFamilyFeature>,
+) {
+    val beforeInstructionCount = selected.sumOf { feature -> feature.beforeInstructionCount() }
+    val afterInstructionCount = selected.sumOf { feature ->
+        if (feature.afterOrder != null) feature.afterRuntimeCalls.size else 0
+    }
+    if (afterInstructionCount > 0) {
+        returnInstructionIndices().asReversed().forEach { returnIndex ->
+            check(returnIndex >= afterInstructionCount) { "Incomplete SoftKey after chain" }
+            val returnInstruction = implementation!!.instructions[returnIndex]
+            val reg = (returnInstruction as com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction).registerA
+            repeat(afterInstructionCount) {
+                implementation!!.removeInstruction(returnIndex - afterInstructionCount)
+            }
+            val nopIndex = returnIndex - afterInstructionCount - 1
+            if (nopIndex >= 0 && implementation!!.instructions[nopIndex].opcode == Opcode.NOP) {
+                replaceInstruction(nopIndex, "return v$reg")
+                implementation!!.removeInstruction(nopIndex + 1)
+            }
+        }
+    }
+    check(implementation!!.instructions.size >= beforeInstructionCount) {
+        "Incomplete SoftKey before chain"
+    }
+    repeat(beforeInstructionCount) { implementation!!.removeInstruction(0) }
 }
 
 private fun MutableMethod.stripExpectedSoftKeyFamilySlots(
