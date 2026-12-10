@@ -14,18 +14,6 @@
       "options": []
     },
     {
-      "name": "Access Points menu style",
-      "description": "Switch between the new and legacy Access Points menu styles.\nПереключает стиль меню панели инструментов между новым и классическим.",
-      "use": true,
-      "dependencies": [],
-      "compatiblePackages": {
-        "com.google.android.inputmethod.latin": [
-          "18.8.3.1022711984-release-arm64-v8a"
-        ]
-      },
-      "options": []
-    },
-    {
       "name": "Add Gboard Signature Bypass",
       "description": "Bypass Gboard signature whitelist checks and force them to pass.\nОбходит проверки белого списка подписей Gboard и принудительно пропускает их.",
       "use": true,
@@ -64,18 +52,6 @@
     {
       "name": "Backup & Restore",
       "description": "Export or restore all Patches settings, and back up, compare, or restore the Gboard PB/XML flag store.\nЭкспорт и восстановление всех настроек патчей, а также резервное копирование и сравнение хранилища флагов Gboard (PB/XML).",
-      "use": true,
-      "dependencies": [],
-      "compatiblePackages": {
-        "com.google.android.inputmethod.latin": [
-          "18.8.3.1022711984-release-arm64-v8a"
-        ]
-      },
-      "options": []
-    },
-    {
-      "name": "Change emoji size",
-      "description": "Change emoji size.\nПозволяет изменять размер эмодзи на клавиатуре.",
       "use": true,
       "dependencies": [],
       "compatiblePackages": {
@@ -388,18 +364,6 @@
           }
         }
       ]
-    },
-    {
-      "name": "Quick Insert",
-      "description": "Enable the Quick Insert panel and toolbar access point.\nВключает панель быстрой вставки и её значок на панели инструментов.",
-      "use": true,
-      "dependencies": [],
-      "compatiblePackages": {
-        "com.google.android.inputmethod.latin": [
-          "18.8.3.1022711984-release-arm64-v8a"
-        ]
-      },
-      "options": []
     },
     {
       "name": "Rounded Keyboard Panel",

@@ -80,8 +80,7 @@ final class GboardWhatsNewSheet {
                     0,
                     new int[] {
                             R.string.gboard_patches_whats_new_v423_item_1,
-                            R.string.gboard_patches_whats_new_v423_item_2,
-                            R.string.gboard_patches_whats_new_v423_item_3
+                            R.string.gboard_patches_whats_new_v423_item_2
                     },
                     false),
             new ReleaseEntry(
