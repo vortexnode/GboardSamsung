@@ -75,14 +75,18 @@ internal fun applyGboardAboutPagePatch(aboutDocument: Document) {
     )
     screen.insertAfter(authorPreference, versionPreference)
 
-    val adaptedByPreference = ensureAboutPreference(
-        document = aboutDocument,
-        key = "gboard_about_adapted_by",
-        title = "Modified and adapted by",
-        summary = GBOARD_PATCH_ADAPTER,
-        intentUrl = GBOARD_PATCH_ADAPTER_URL
-    )
-    screen.insertAfter(adaptedByPreference, authorPreference)
+    var anchorPreference: Element = authorPreference
+    if (GBOARD_PATCH_ADAPTER.isNotEmpty()) {
+        val adaptedByPreference = ensureAboutPreference(
+            document = aboutDocument,
+            key = "gboard_about_adapted_by",
+            title = "Modified and adapted by",
+            summary = GBOARD_PATCH_ADAPTER,
+            intentUrl = GBOARD_PATCH_ADAPTER_URL
+        )
+        screen.insertAfter(adaptedByPreference, authorPreference)
+        anchorPreference = adaptedByPreference
+    }
 
     val patchVersionPreference = ensureAboutPreference(
         document = aboutDocument,
@@ -91,7 +95,7 @@ internal fun applyGboardAboutPagePatch(aboutDocument: Document) {
         summary = GBOARD_PATCH_VERSION,
         intentUrl = GBOARD_PATCH_REPOSITORY_URL
     )
-    screen.insertAfter(patchVersionPreference, adaptedByPreference)
+    screen.insertAfter(patchVersionPreference, anchorPreference)
 }
 
 private fun ensureAboutPreference(

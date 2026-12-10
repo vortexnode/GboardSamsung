@@ -200,7 +200,7 @@ public final class GboardSettingsGroupingTest {
                 GboardPatchesSettingsActivity.createRootScreen(
                         host,
                         Collections.singletonList(keyboardGroup),
-                        "Jason Wu (jasonwu1994)",
+                        "vortexnode",
                         "vortexnode",
                         "4.4.1",
                         () -> clicked[0] = true,
@@ -216,7 +216,7 @@ public final class GboardSettingsGroupingTest {
         List<?> aboutItems = reflectList(rootSections.get(2), "getItems");
         Assert.assertEquals(3, aboutItems.size());
         Assert.assertEquals("Author", reflectCharSequence(aboutItems.get(0), "getTitle"));
-        Assert.assertEquals("Jason Wu (jasonwu1994)",
+        Assert.assertEquals("vortexnode",
                 reflectCharSequence(aboutItems.get(0), "getSummary"));
         Assert.assertEquals("Modified and adapted by",
                 reflectCharSequence(aboutItems.get(1), "getTitle"));

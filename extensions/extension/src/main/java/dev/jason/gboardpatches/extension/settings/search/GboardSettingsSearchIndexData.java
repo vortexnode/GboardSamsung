@@ -96,7 +96,6 @@ final class GboardSettingsSearchIndexData {
             {2, R.string.gboard_patches_advanced_voice_payload_unknown_requirement_title, R.string.gboard_patches_advanced_voice_payload_unknown_requirement_summary, 0},
             {2, R.string.gboard_patches_advanced_voice_speech_services_absent_title, R.string.gboard_patches_advanced_voice_speech_services_status_summary, 0},
             {2, R.string.gboard_patches_advanced_voice_live_transcribe_manage_title, R.string.gboard_patches_advanced_voice_live_transcribe_manage_summary, 0},
-            {2, R.string.gboard_patches_advanced_voice_github_star_title, R.string.gboard_patches_advanced_voice_github_star_summary, 0},
             {3, R.string.gboard_patches_bluetooth_microphone_title, R.string.gboard_patches_bluetooth_microphone_summary, 1},
             {4, R.string.gboard_patches_language_settings_title, R.string.gboard_patches_language_settings_summary, 1},
             {4, R.string.gboard_patches_spacebar_language_swipe_title, R.string.gboard_patches_spacebar_language_swipe_summary, 0},
