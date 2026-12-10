@@ -83,7 +83,7 @@ public final class GboardLongPressQuickActionsReflectionHandles {
                 "s", actionSetClass, long.class);
         inputEventMethod = inputMethodServiceClass.getDeclaredMethod("ay", eventClass);
         pointerOwnerMethod = pointerTrackerClass.getDeclaredMethod(
-                "B", softKeyViewClass, float.class, float.class, long.class, int.class);
+                "D", softKeyViewClass, float.class, float.class, long.class, int.class);
         validateInputEventBinding(inputMethodServiceClass, inputEventMethod);
 
         softKeyMetadataField = softKeyViewClass.getDeclaredField("e");

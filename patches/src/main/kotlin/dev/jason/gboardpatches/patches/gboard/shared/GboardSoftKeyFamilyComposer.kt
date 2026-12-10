@@ -129,13 +129,12 @@ private object GboardSoftKeyFamilyFeatureSelections {
 }
 
 private data class GboardSoftKeyFamilyTransformationPlan(
-    val ownerClass: MutableClass,
-    val committedMethods: Set<MutableMethod>?,
+    val liveTarget: MutableMethod?,
+    val selected: Set<GboardSoftKeyFamilyFeature>,
 ) {
     fun commit() {
-        val methods = committedMethods ?: return
-        ownerClass.methods.clear()
-        ownerClass.methods.addAll(methods)
+        val target = liveTarget ?: return
+        target.applySelectedSoftKeyFamily(selected)
     }
 
     companion object {
@@ -150,7 +149,7 @@ private data class GboardSoftKeyFamilyTransformationPlan(
 
             if (ownerClass.hasAnySoftKeyFamilyState(target)) {
                 ownerClass.verifyExactSoftKeyFamilyState(selected)
-                return GboardSoftKeyFamilyTransformationPlan(ownerClass, null)
+                return GboardSoftKeyFamilyTransformationPlan(null, selected)
             }
 
             target.requireSupportedSoftKeyStock()
@@ -159,12 +158,7 @@ private data class GboardSoftKeyFamilyTransformationPlan(
             candidateTarget.applySelectedSoftKeyFamily(selected)
             candidate.verifyExactSoftKeyFamilyState(selected)
 
-            val originalTarget = target
-            val committed = ownerClass.methods.toMutableSet().apply {
-                remove(originalTarget)
-                add(MutableMethod(candidateTarget))
-            }
-            return GboardSoftKeyFamilyTransformationPlan(ownerClass, committed)
+            return GboardSoftKeyFamilyTransformationPlan(target, selected)
         }
     }
 }

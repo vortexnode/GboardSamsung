@@ -50,17 +50,14 @@ internal val gboardPointerOwnerTransformation = GboardPointerOwnerTransformation
 }
 
 private data class GboardPointerOwnerTransformationPlan(
-    val ownerClass: MutableClass,
-    val committedFields: List<MutableField>?,
-    val committedMethods: List<MutableMethod>?,
+    val liveContext: GboardPointerOwnerTransformationContext?,
+    val selected: Map<GboardPointerOwnerFeature, GboardPointerOwnerFeatureSpec>,
 ) {
     fun commit() {
-        val fields = committedFields ?: return
-        val methods = checkNotNull(committedMethods)
-        ownerClass.fields.clear()
-        ownerClass.fields.addAll(fields)
-        ownerClass.methods.clear()
-        ownerClass.methods.addAll(methods)
+        val context = liveContext ?: return
+        GBOARD_POINTER_OWNER_COMPOSITION_ORDER.forEach { feature ->
+            selected[feature]?.transformation?.apply(context)
+        }
     }
 
     companion object {
@@ -74,7 +71,7 @@ private data class GboardPointerOwnerTransformationPlan(
             if (live.hasAnyTransformationState()) {
                 live.verifyCompleteTransformation(selected.keys)
                 live.verifyExactNormalizedLifecycleState(selected.keys)
-                return GboardPointerOwnerTransformationPlan(ownerClass, null, null)
+                return GboardPointerOwnerTransformationPlan(null, selected)
             }
             live.pointerOwnerMethod.requireSupportedPointerOwnerStock()
             live.requireExactSelectedLifecycleStock(selected.keys)
@@ -88,9 +85,8 @@ private data class GboardPointerOwnerTransformationPlan(
             candidateContext.verifyExactNormalizedLifecycleState(selected.keys)
 
             return GboardPointerOwnerTransformationPlan(
-                ownerClass = ownerClass,
-                committedFields = candidate.fields.toList(),
-                committedMethods = candidate.methods.toList(),
+                liveContext = live,
+                selected = selected,
             )
         }
     }

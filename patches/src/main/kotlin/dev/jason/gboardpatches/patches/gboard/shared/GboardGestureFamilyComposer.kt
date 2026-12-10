@@ -151,13 +151,13 @@ private data class GestureRegisterLayout(
 }
 
 private data class GboardGestureFamilyTransformationPlan(
-    val ownerClass: MutableClass,
-    val committedMethods: Set<MutableMethod>?,
+    val liveOwnerClass: MutableClass?,
+    val selected: Set<GboardGestureFamilyFeature>,
+    val layout: GestureRegisterLayout?,
 ) {
     fun commit() {
-        val methods = committedMethods ?: return
-        ownerClass.methods.clear()
-        ownerClass.methods.addAll(methods)
+        val owner = liveOwnerClass ?: return
+        owner.applySelectedGestureFamily(selected, checkNotNull(layout))
     }
 
     companion object {
@@ -173,7 +173,7 @@ private data class GboardGestureFamilyTransformationPlan(
 
             if (ownerClass.hasAnyGestureFamilyState(target)) {
                 ownerClass.verifyExactGestureFamilyState(selected, layout)
-                return GboardGestureFamilyTransformationPlan(ownerClass, null)
+                return GboardGestureFamilyTransformationPlan(null, selected, null)
             }
 
             target.requireSupportedGestureStock()
@@ -181,17 +181,7 @@ private data class GboardGestureFamilyTransformationPlan(
             candidate.applySelectedGestureFamily(selected, layout)
             candidate.verifyExactGestureFamilyState(selected, layout)
 
-            val candidateTarget = GboardVersionBindings.gestureDispatch.resolve(candidate)
-            val candidateHelpers = candidate.methods.filter { method ->
-                method.name in GESTURE_HELPER_NAMES
-            }
-            val committed = LinkedHashSet(ownerClass.methods).apply {
-                remove(target)
-                removeAll { method -> method.name in GESTURE_HELPER_NAMES }
-                add(MutableMethod(candidateTarget))
-                candidateHelpers.mapTo(this) { method -> MutableMethod(method) }
-            }
-            return GboardGestureFamilyTransformationPlan(ownerClass, committed)
+            return GboardGestureFamilyTransformationPlan(ownerClass, selected, layout)
         }
     }
 }
