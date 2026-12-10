@@ -236,7 +236,7 @@ class GboardAboutPageResourcePatchTest {
         key: String,
         title: String,
         summary: String,
-        intentUrl: String,
+        intentUrl: String?,
     ) {
         assertEquals(ABOUT_PREFERENCE_CLASS, element.tagName)
         assertEquals(key, androidAttribute(element, "key"))
@@ -244,13 +244,17 @@ class GboardAboutPageResourcePatchTest {
         assertEquals(summary, androidAttribute(element, "summary"))
         assertEquals("false", androidAttribute(element, "persistent"))
         assertEquals("false", androidAttribute(element, "focusable"))
-        assertEquals("true", androidAttribute(element, "selectable"))
+        assertEquals(if (intentUrl != null) "true" else "false", androidAttribute(element, "selectable"))
         assertEquals("100", androidAttribute(element, "maxLines"))
 
         val intents = element.childElements("intent").toList()
-        assertEquals(1, intents.size)
-        assertEquals("android.intent.action.VIEW", androidAttribute(intents.single(), "action"))
-        assertEquals(intentUrl, androidAttribute(intents.single(), "data"))
+        if (intentUrl != null) {
+            assertEquals(1, intents.size)
+            assertEquals("android.intent.action.VIEW", androidAttribute(intents.single(), "action"))
+            assertEquals(intentUrl, androidAttribute(intents.single(), "data"))
+        } else {
+            assertEquals(0, intents.size)
+        }
     }
 
     private fun parse(bytes: ByteArray): Document =
