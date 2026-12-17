@@ -13,11 +13,17 @@ import android.widget.TextView;
 import dev.jason.gboardpatches.extension.longpressquickactions.GboardLongPressQuickActionsReflectionHandles;
 import dev.jason.gboardpatches.extension.longpressquickactions.GboardLongPressQuickActionsRuntime;
 
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Draws a subtle top-right digit hint on letter keys that have a 0..9 long-press action,
- * skipping keys that already render a native Gboard digit hint.
+ * Controls visibility of top-row 0..9 digit corner hints on single-letter keys:
+ * when enabled, keeps native Gboard digit hints visible (or draws a subtle fallback hint
+ * when the key has a 0..9 long-press action without a native hint);
+ * when disabled, hides native Gboard digit hints on those letter keys without altering
+ * primary letter labels or number-row keys.
  */
 public final class GboardTopRowNumberHintsRuntime {
     private static final String TAG = "GboardPatches";
@@ -27,6 +33,8 @@ public final class GboardTopRowNumberHintsRuntime {
     private static final float HINT_ALPHA = 0.62f;
 
     private static final AtomicInteger ERROR_LOG_COUNT = new AtomicInteger();
+    private static final Set<TextView> HIDDEN_NATIVE_HINTS =
+            Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     private GboardTopRowNumberHintsRuntime() {
     }
@@ -38,29 +46,37 @@ public final class GboardTopRowNumberHintsRuntime {
         TextView existingHint = findHintView(group);
         try {
             Context context = group.getContext();
-            if (!GboardTopRowNumberHintsSettings.isEnabled(context)) {
-                hideHint(existingHint);
-                return;
-            }
+            boolean enabled = GboardTopRowNumberHintsSettings.isEnabled(context);
+
             ClassLoader classLoader = group.getClass().getClassLoader();
             GboardLongPressQuickActionsReflectionHandles handles =
                     GboardLongPressQuickActionsRuntime.reflectionHandles(classLoader);
             Object metadata = handles.extractSoftKeyMetadata(group);
             if (metadata == null) {
                 hideHint(existingHint);
+                restoreNativeHints(group);
                 return;
             }
             String pressText = handles.extractPressText(metadata);
             if (!isSingleLetterKey(pressText)) {
                 hideHint(existingHint);
+                restoreNativeHints(group);
                 return;
             }
             String digit = extractLongPressDigit(handles, metadata);
             if (digit == null) {
                 hideHint(existingHint);
+                restoreNativeHints(group);
                 return;
             }
 
+            if (!enabled) {
+                hideHint(existingHint);
+                hideNativeDigitHints(group, digit);
+                return;
+            }
+
+            restoreNativeHints(group);
             ScanResult scan = scanChildren(group, digit);
             if (scan.hasNativeDigitHint) {
                 hideHint(existingHint);
@@ -96,8 +112,49 @@ public final class GboardTopRowNumberHintsRuntime {
             hintView.bringToFront();
         } catch (Throwable throwable) {
             hideHint(existingHint);
+            restoreNativeHints(group);
             if (ERROR_LOG_COUNT.getAndIncrement() < 5) {
                 Log.w(TAG, LOG_PREFIX + "hint bind failed", throwable);
+            }
+        }
+    }
+
+    private static void hideNativeDigitHints(ViewGroup group, String digit) {
+        int count = group.getChildCount();
+        for (int i = 0; i < count; i++) {
+            View child = group.getChildAt(i);
+            if (child == null || HINT_VIEW_TAG.equals(child.getTag())) {
+                continue;
+            }
+            if (child instanceof TextView tv) {
+                CharSequence text = tv.getText();
+                if (text != null && text.toString().trim().equals(digit)) {
+                    if (tv.getVisibility() == View.VISIBLE) {
+                        HIDDEN_NATIVE_HINTS.add(tv);
+                        tv.setVisibility(View.INVISIBLE);
+                    }
+                } else if (HIDDEN_NATIVE_HINTS.remove(tv)) {
+                    tv.setVisibility(View.VISIBLE);
+                }
+            } else if (child instanceof ViewGroup nested) {
+                hideNativeDigitHints(nested, digit);
+            }
+        }
+    }
+
+    private static void restoreNativeHints(ViewGroup group) {
+        int count = group.getChildCount();
+        for (int i = 0; i < count; i++) {
+            View child = group.getChildAt(i);
+            if (child == null || HINT_VIEW_TAG.equals(child.getTag())) {
+                continue;
+            }
+            if (child instanceof TextView tv) {
+                if (HIDDEN_NATIVE_HINTS.remove(tv) && tv.getVisibility() == View.INVISIBLE) {
+                    tv.setVisibility(View.VISIBLE);
+                }
+            } else if (child instanceof ViewGroup nested) {
+                restoreNativeHints(nested);
             }
         }
     }
