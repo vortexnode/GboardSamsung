@@ -412,26 +412,10 @@ public final class GboardPatchesResetManager {
     }
 
     private static SharedPreferences openCeStore(Context context, String storeName) {
-        try {
-            Context app = context.getApplicationContext();
-            Context base = app != null ? app : context;
-            return base.getSharedPreferences(storeName, Context.MODE_PRIVATE);
-        } catch (Throwable ignored) {
-            return null;
-        }
+        return GboardPatchesSettings.openCeStore(context, storeName);
     }
 
     private static SharedPreferences openDeStore(Context context, String storeName) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
-            return null;
-        }
-        try {
-            Context app = context.getApplicationContext();
-            Context base = app != null ? app : context;
-            Context de = base.createDeviceProtectedStorageContext();
-            return de == null ? null : de.getSharedPreferences(storeName, Context.MODE_PRIVATE);
-        } catch (Throwable ignored) {
-            return null;
-        }
+        return GboardPatchesSettings.openDeStore(context, storeName);
     }
 }
