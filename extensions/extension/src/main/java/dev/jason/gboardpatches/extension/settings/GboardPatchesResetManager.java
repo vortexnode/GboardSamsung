@@ -3,7 +3,6 @@ package dev.jason.gboardpatches.extension.settings;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.os.Build;
 import android.util.Log;
 
 import java.util.HashMap;
@@ -11,7 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 import dev.jason.gboardpatches.extension.advancedvoice.GboardAdvancedVoiceRuntimeSettings;
-import dev.jason.gboardpatches.extension.clipboard.settings.GboardClipboardSettings;
+import dev.jason.gboardpatches.extension.clipboard.GboardClipboardSettings;
 import dev.jason.gboardpatches.extension.clipboardcontentlimit.GboardClipboardContentLimitSettings;
 import dev.jason.gboardpatches.extension.cursormagnifier.GboardCursorMagnifierSettings;
 import dev.jason.gboardpatches.extension.disablegifsstickers.GboardDisableGifsStickersSettings;

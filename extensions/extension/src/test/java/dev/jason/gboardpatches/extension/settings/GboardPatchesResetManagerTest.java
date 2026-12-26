@@ -15,7 +15,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 
-import dev.jason.gboardpatches.extension.clipboard.settings.GboardClipboardSettings;
+import dev.jason.gboardpatches.extension.clipboard.GboardClipboardSettings;
 import dev.jason.gboardpatches.extension.cursormagnifier.GboardCursorMagnifierSettings;
 import dev.jason.gboardpatches.extension.disablegifsstickers.GboardDisableGifsStickersSettings;
 import dev.jason.gboardpatches.extension.frostedglass.GboardFrostedGlassSettings;
