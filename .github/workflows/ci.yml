@@ -65,6 +65,31 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.MORPHE_PACKAGES_TOKEN }}
         run: ./gradlew :patches:test :extensions:extension:testDebugUnitTest :extensions:calculator:testDebugUnitTest
 
+      - name: Annotate failing unit tests
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          count = 0
+          for path in sorted(glob.glob("**/test-results/**/TEST-*.xml", recursive=True)):
+              try:
+                  root = ET.parse(path).getroot()
+              except Exception:
+                  continue
+              for tc in root.findall("testcase"):
+                  fail = tc.find("failure")
+                  if fail is None:
+                      fail = tc.find("error")
+                  if fail is not None:
+                      cls = tc.attrib.get("classname", "")
+                      name = tc.attrib.get("name", "")
+                      msg = (fail.attrib.get("message") or (fail.text or "")).strip().splitlines()[0][:240]
+                      print(f"::error title={cls}#{name}::{msg}")
+                      count += 1
+                      if count >= 20:
+                          raise SystemExit(0)
+          PY
+
       - name: Verify patches-list.json is up to date
         if: github.ref != 'refs/heads/dev' && !startsWith(github.ref, 'refs/heads/port/')
         env:
