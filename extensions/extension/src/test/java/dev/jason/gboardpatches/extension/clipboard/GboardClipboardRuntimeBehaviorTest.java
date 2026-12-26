@@ -273,9 +273,10 @@ public final class GboardClipboardRuntimeBehaviorTest {
         items.add(header("c"));
         Object adapter = newAdapter(items, 2, 1);
 
+        GboardClipboardRuntimeSupport support = new GboardClipboardRuntimeSupport();
         GboardClipboardRuntimeSupport.ReflectionHandles handles =
-                support.reflectionHandles(classLoader);
-        java.util.Set<Long> deletedIds = new java.util.HashSet<Long>(Arrays.asList(101L, 102L));
+                support.reflectionHandles(targetLoader);
+        Set<Long> deletedIds = new HashSet<Long>(Arrays.asList(101L, 102L));
 
         int removed = GboardClipboardClearAllButton.pruneDeletedItemsFromAdapter(
                 adapter, handles, support, deletedIds);
