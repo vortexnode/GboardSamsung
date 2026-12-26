@@ -302,7 +302,7 @@ public final class GboardPatchesResetManager {
                     .create();
             dialog.setOnDismissListener(ignored -> onDismiss.run());
             dialog.show();
-            return dialog;
+            return true;
         });
     }
 
