@@ -142,6 +142,9 @@ public class GboardPatchesResetManagerTest {
                 core.getString(GboardSpacebarLogoSettings.PREF_KEY_IMAGE, ""));
         assertEquals("[{\"s\":\"omw\",\"p\":\"On my way!\"}]",
                 textShortcuts.getString(GboardTextShortcutsSettings.KEY_ENTRIES_JSON, ""));
+        assertEquals("[{\"s\":\"omw\",\"p\":\"On my way!\"}]",
+                GboardTextShortcutsSettings.prefs(context).getString(
+                        GboardTextShortcutsSettings.KEY_ENTRIES_JSON, ""));
         assertEquals(12345L, stats.getLong("total_chars", 0L));
         assertEquals("dark", stock.getString("keyboard_theme", ""));
     }

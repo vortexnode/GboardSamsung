@@ -307,16 +307,19 @@ public final class GboardPatchesResetManager {
     }
 
     private static void resetTextShortcutsToggleOnly(Context context) {
-        resetTextShortcutsInStore(openCeStore(context, GboardTextShortcutsSettings.PREF_FILE));
-        resetTextShortcutsInStore(openDeStore(context, GboardTextShortcutsSettings.PREF_FILE));
+        resetTextShortcutsInStore(openCeStore(context, GboardTextShortcutsSettings.PREF_FILE), false);
+        resetTextShortcutsInStore(openDeStore(context, GboardTextShortcutsSettings.PREF_FILE), true);
         GboardTextShortcutsSettings.invalidateCache();
     }
 
-    private static void resetTextShortcutsInStore(SharedPreferences prefs) {
+    private static void resetTextShortcutsInStore(SharedPreferences prefs, boolean onlyIfNonEmpty) {
         if (prefs == null) {
             return;
         }
         try {
+            if (onlyIfNonEmpty && prefs.getAll().isEmpty()) {
+                return;
+            }
             prefs.edit()
                     .putBoolean(GboardTextShortcutsSettings.KEY_ENABLED,
                             GboardTextShortcutsSettings.DEFAULT_ENABLED)
@@ -373,7 +376,11 @@ public final class GboardPatchesResetManager {
         }
         SharedPreferences de = openDeStore(context, storeName);
         if (de != null) {
-            try { de.edit().clear().commit(); } catch (Throwable ignored) { }
+            try {
+                if (!de.getAll().isEmpty()) {
+                    de.edit().clear().commit();
+                }
+            } catch (Throwable ignored) { }
         }
     }
 
@@ -392,11 +399,13 @@ public final class GboardPatchesResetManager {
         SharedPreferences de = openDeStore(context, storeName);
         if (de != null) {
             try {
-                SharedPreferences.Editor editor = de.edit();
-                for (String key : keys) {
-                    editor.remove(key);
+                if (!de.getAll().isEmpty()) {
+                    SharedPreferences.Editor editor = de.edit();
+                    for (String key : keys) {
+                        editor.remove(key);
+                    }
+                    anyCommitted |= editor.commit();
                 }
-                anyCommitted |= editor.commit();
             } catch (Throwable ignored) { }
         }
         return anyCommitted;
