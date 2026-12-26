@@ -294,6 +294,37 @@ public final class GboardClipboardRuntimeBehaviorTest {
     }
 
     @Test
+    public void afterAdapterTrimDoesNotRevertInFlightPinBeforeDbCommits() throws Throwable {
+        setRuntimePreferences(-1L, 100, 100, false, false, false,
+                "newest_first", 2);
+        long now = System.currentTimeMillis();
+        // SQLite still has clip 301 as unpinned (async UPDATE hasn't committed yet).
+        Object dbUnpinned = newClip(301L, now, 0, false, false);
+        Object dbPinned = newClip(302L, now - 1000L, 1, true, false);
+        setQueryItems(Arrays.asList(dbUnpinned, dbPinned));
+
+        // In-memory adapter already moved clip 301 to the pinned section.
+        Object memPinned301 = newClip(301L, now, 1, true, false);
+        List<Object> memItems = new ArrayList<Object>();
+        memItems.add(header("a"));
+        memItems.add(header("b"));
+        memItems.add(memPinned301);
+        memItems.add(dbPinned);
+        memItems.add(header("c"));
+        Object adapter = newAdapter(memItems, 0, 2);
+
+        newUiAdapter().afterAdapterTrim(adapter);
+
+        Assert.assertEquals("In-flight pin must not be reverted to recent",
+                0, getInt(adapter, "o"));
+        Assert.assertEquals(2, getInt(adapter, "z"));
+        @SuppressWarnings("unchecked")
+        List<Object> afterItems = (List<Object>) getField(adapter, "n");
+        Assert.assertTrue(afterItems.contains(memPinned301));
+        Assert.assertFalse(afterItems.contains(dbUnpinned));
+    }
+
+    @Test
     public void sensitiveRevealRequiresClipboardEnhancementsEnabled() throws Throwable {
         setRuntimePreferences(-1L, 100, 5, false, false, false,
                 "newest_first", 2);

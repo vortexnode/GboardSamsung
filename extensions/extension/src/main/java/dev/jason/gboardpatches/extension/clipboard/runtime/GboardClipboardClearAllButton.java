@@ -182,19 +182,22 @@ final class GboardClipboardClearAllButton {
             return;
         }
         try {
-            Method getAdapter = recycler.getClass().getMethod("getAdapter");
-            Object adapter = getAdapter.invoke(recycler);
+            Object adapter = resolveClipboardAdapter(recycler, handles, support);
             if (adapter == null) {
+                dev.jason.gboardpatches.extension.diagnostics.GboardLogManager.log(
+                        "Clipboard", "clearAll: adapter not found for " + recycler.getClass().getName());
                 return;
             }
             Set<Long> deletedIdSet = deletedIds == null
                     ? new HashSet<>()
                     : new HashSet<>(deletedIds);
             List<View> animatedViews = collectVisibleUnpinnedCardViews(
-                    recycler, adapter, handles, support, deletedIdSet);
+                    recycler, support, deletedIdSet);
             if (animatedViews.isEmpty() || !recycler.isAttachedToWindow()) {
-                pruneDeletedItemsFromAdapter(adapter, handles, support, deletedIdSet);
+                int removed = pruneDeletedItemsFromAdapter(adapter, handles, support, deletedIdSet);
                 recycler.invalidate();
+                dev.jason.gboardpatches.extension.diagnostics.GboardLogManager.log(
+                        "Clipboard", "clearAll immediate pruned=" + removed + " animated=0");
                 return;
             }
             AtomicBoolean committed = new AtomicBoolean(false);
@@ -210,8 +213,10 @@ final class GboardClipboardClearAllButton {
                     v.setTranslationY(0f);
                 }
                 try {
-                    pruneDeletedItemsFromAdapter(adapter, handles, support, deletedIdSet);
+                    int removed = pruneDeletedItemsFromAdapter(adapter, handles, support, deletedIdSet);
                     recycler.invalidate();
+                    dev.jason.gboardpatches.extension.diagnostics.GboardLogManager.log(
+                            "Clipboard", "clearAll animated=" + animatedViews.size() + " pruned=" + removed);
                 } catch (Throwable ignored) {
                     // Best-effort immediate UI refresh.
                 }
@@ -247,9 +252,55 @@ final class GboardClipboardClearAllButton {
                 }
                 anim.start();
             }
-        } catch (Throwable ignored) {
-            // Best-effort immediate UI refresh; ContentObserver also updates stock list.
+        } catch (Throwable failure) {
+            dev.jason.gboardpatches.extension.diagnostics.GboardLogManager.logError(
+                    "Clipboard", "clearAll UI refresh failed", failure);
         }
+    }
+
+    static Object resolveClipboardAdapter(
+            View recycler,
+            GboardClipboardRuntimeSupport.ReflectionHandles handles,
+            GboardClipboardRuntimeSupport support) {
+        Class<?> adapterClass = handles.adapterItemsField != null
+                ? handles.adapterItemsField.getDeclaringClass()
+                : (handles.adapterRefreshMethod != null
+                        ? handles.adapterRefreshMethod.getDeclaringClass()
+                        : null);
+        if (support != null) {
+            Object tracked = support.activeAdapter();
+            if (tracked != null && (adapterClass == null || adapterClass.isInstance(tracked))) {
+                return tracked;
+            }
+        }
+        if (recycler != null && adapterClass != null) {
+            for (Class<?> cls = recycler.getClass(); cls != null && cls != Object.class;
+                    cls = cls.getSuperclass()) {
+                for (java.lang.reflect.Field field : cls.getDeclaredFields()) {
+                    if (java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+                        continue;
+                    }
+                    try {
+                        field.setAccessible(true);
+                        Object value = field.get(recycler);
+                        if (value != null && adapterClass.isInstance(value)) {
+                            return value;
+                        }
+                    } catch (Throwable ignored) {
+                        // Continue scanning superclass fields.
+                    }
+                }
+            }
+        }
+        if (recycler != null) {
+            try {
+                Method getAdapter = recycler.getClass().getMethod("getAdapter");
+                return getAdapter.invoke(recycler);
+            } catch (Throwable ignored) {
+                // Obfuscated RecyclerView does not expose getAdapter by name.
+            }
+        }
+        return null;
     }
 
     @SuppressWarnings("unchecked")
@@ -295,42 +346,43 @@ final class GboardClipboardClearAllButton {
         return removed;
     }
 
-    @SuppressWarnings("unchecked")
     private static List<View> collectVisibleUnpinnedCardViews(
             View recycler,
-            Object adapter,
-            GboardClipboardRuntimeSupport.ReflectionHandles handles,
             GboardClipboardRuntimeSupport support,
             Set<Long> deletedIdSet) {
         List<View> result = new ArrayList<>();
-        if (!(recycler instanceof ViewGroup group)
-                || handles.adapterItemsField == null
-                || !handles.adapterItemsField.getDeclaringClass().isInstance(adapter)) {
+        if (!(recycler instanceof ViewGroup group) || support == null) {
             return result;
         }
-        try {
-            List<Object> items = (List<Object>) handles.adapterItemsField.get(adapter);
-            if (items == null || items.isEmpty()) {
-                return result;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child != null && child.getVisibility() == View.VISIBLE
+                    && containsDeletedUnpinnedBoundClip(child, support, deletedIdSet)) {
+                result.add(child);
             }
-            Method getChildPos = recycler.getClass().getMethod("getChildAdapterPosition", View.class);
-            for (int i = 0; i < group.getChildCount(); i++) {
-                View child = group.getChildAt(i);
-                if (child == null || child.getVisibility() != View.VISIBLE) {
-                    continue;
-                }
-                Object posObj = getChildPos.invoke(recycler, child);
-                if (!(posObj instanceof Integer pos) || pos < 0 || pos >= items.size()) {
-                    continue;
-                }
-                if (isDeletedUnpinnedItem(items.get(pos), handles, support, deletedIdSet)) {
-                    result.add(child);
-                }
-            }
-        } catch (Throwable ignored) {
-            return new ArrayList<>();
         }
         return result;
+    }
+
+    private static boolean containsDeletedUnpinnedBoundClip(
+            View view,
+            GboardClipboardRuntimeSupport support,
+            Set<Long> deletedIdSet) {
+        if (view instanceof TextView tv) {
+            GboardClipboardRuntimeSupport.BoundClipInfo info = support.boundClipInfo(tv);
+            if (info != null && !info.pinned
+                    && (deletedIdSet.isEmpty() || deletedIdSet.contains(info.clipId))) {
+                return true;
+            }
+        }
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (containsDeletedUnpinnedBoundClip(group.getChildAt(i), support, deletedIdSet)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean isDeletedUnpinnedItem(
