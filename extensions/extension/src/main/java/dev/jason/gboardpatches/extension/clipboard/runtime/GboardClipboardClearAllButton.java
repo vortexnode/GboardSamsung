@@ -29,12 +29,19 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.view.animation.AccelerateInterpolator;
+
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Injects a native-styled "Clear all unpinned" trash button into Gboard's Clipboard header.
@@ -129,7 +136,7 @@ final class GboardClipboardClearAllButton {
                 return;
             }
             handles.deleteClipsMethod.invoke(null, context, unpinnedIds);
-            refreshRecyclerAdapter(recycler, handles);
+            animateAndRefreshRecyclerAdapter(context, recycler, handles, support, unpinnedIds);
             int count = unpinnedIds.size();
             showToast(context, isRussian(context)
                     ? "Очищено записей: " + count
@@ -165,21 +172,222 @@ final class GboardClipboardClearAllButton {
         return ids;
     }
 
-    private static void refreshRecyclerAdapter(
+    static void animateAndRefreshRecyclerAdapter(
+            Context context,
             View recycler,
-            GboardClipboardRuntimeSupport.ReflectionHandles handles) {
+            GboardClipboardRuntimeSupport.ReflectionHandles handles,
+            GboardClipboardRuntimeSupport support,
+            List<Long> deletedIds) {
         if (recycler == null || handles == null) {
             return;
         }
         try {
             Method getAdapter = recycler.getClass().getMethod("getAdapter");
             Object adapter = getAdapter.invoke(recycler);
-            if (adapter != null && handles.adapterRefreshMethod.getDeclaringClass().isInstance(adapter)) {
-                handles.adapterRefreshMethod.invoke(adapter);
+            if (adapter == null) {
+                return;
+            }
+            Set<Long> deletedIdSet = deletedIds == null
+                    ? new HashSet<>()
+                    : new HashSet<>(deletedIds);
+            List<View> animatedViews = collectVisibleUnpinnedCardViews(
+                    recycler, adapter, handles, support, deletedIdSet);
+            if (animatedViews.isEmpty() || !recycler.isAttachedToWindow()) {
+                pruneDeletedItemsFromAdapter(adapter, handles, support, deletedIdSet);
+                recycler.invalidate();
+                return;
+            }
+            AtomicBoolean committed = new AtomicBoolean(false);
+            Runnable commitCleanup = () -> {
+                if (!committed.compareAndSet(false, true)) {
+                    return;
+                }
+                for (View v : animatedViews) {
+                    v.animate().cancel();
+                    v.setAlpha(1f);
+                    v.setScaleX(1f);
+                    v.setScaleY(1f);
+                    v.setTranslationY(0f);
+                }
+                try {
+                    pruneDeletedItemsFromAdapter(adapter, handles, support, deletedIdSet);
+                    recycler.invalidate();
+                } catch (Throwable ignored) {
+                    // Best-effort immediate UI refresh.
+                }
+            };
+            float liftPx = -dpToPx(context, 10);
+            AccelerateInterpolator interpolator = new AccelerateInterpolator(1.4f);
+            int lastIndex = animatedViews.size() - 1;
+            for (int i = 0; i < animatedViews.size(); i++) {
+                View card = animatedViews.get(i);
+                long delayMs = Math.min(i * 18L, 90L);
+                android.view.ViewPropertyAnimator anim = card.animate()
+                        .alpha(0f)
+                        .scaleX(0.86f)
+                        .scaleY(0.86f)
+                        .translationY(liftPx)
+                        .setStartDelay(delayMs)
+                        .setDuration(180L)
+                        .setInterpolator(interpolator);
+                if (i == lastIndex) {
+                    anim.setListener(new AnimatorListenerAdapter() {
+                        @Override
+                        public void onAnimationEnd(Animator animation) {
+                            card.animate().setListener(null);
+                            commitCleanup.run();
+                        }
+
+                        @Override
+                        public void onAnimationCancel(Animator animation) {
+                            card.animate().setListener(null);
+                            commitCleanup.run();
+                        }
+                    });
+                }
+                anim.start();
             }
         } catch (Throwable ignored) {
             // Best-effort immediate UI refresh; ContentObserver also updates stock list.
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    static int pruneDeletedItemsFromAdapter(
+            Object adapter,
+            GboardClipboardRuntimeSupport.ReflectionHandles handles,
+            GboardClipboardRuntimeSupport support,
+            Set<Long> deletedIdSet) throws Throwable {
+        if (adapter == null || handles == null) {
+            return 0;
+        }
+        int removed = 0;
+        if (handles.adapterItemsField != null
+                && handles.adapterItemsField.getDeclaringClass().isInstance(adapter)) {
+            List<Object> items = (List<Object>) handles.adapterItemsField.get(adapter);
+            if (items != null && !items.isEmpty()) {
+                for (int i = items.size() - 1; i >= 0; i--) {
+                    Object item = items.get(i);
+                    if (isDeletedUnpinnedItem(item, handles, support, deletedIdSet)) {
+                        items.remove(i);
+                        removed++;
+                        if (handles.adapterNotifyItemRemovedMethod != null
+                                && handles.adapterNotifyItemRemovedMethod.getDeclaringClass().isInstance(adapter)) {
+                            try {
+                                handles.adapterNotifyItemRemovedMethod.invoke(adapter, i);
+                            } catch (Throwable ignored) {
+                                // Fall through to full refresh below.
+                            }
+                        }
+                    }
+                }
+                if (handles.adapterRecentCountField != null
+                        && handles.adapterRecentCountField.getDeclaringClass().isInstance(adapter)) {
+                    int remainingRecent = countRemainingRecentItems(items, handles, support);
+                    handles.adapterRecentCountField.setInt(adapter, remainingRecent);
+                }
+            }
+        }
+        if (handles.adapterRefreshMethod != null
+                && handles.adapterRefreshMethod.getDeclaringClass().isInstance(adapter)) {
+            handles.adapterRefreshMethod.invoke(adapter);
+        }
+        return removed;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<View> collectVisibleUnpinnedCardViews(
+            View recycler,
+            Object adapter,
+            GboardClipboardRuntimeSupport.ReflectionHandles handles,
+            GboardClipboardRuntimeSupport support,
+            Set<Long> deletedIdSet) {
+        List<View> result = new ArrayList<>();
+        if (!(recycler instanceof ViewGroup group)
+                || handles.adapterItemsField == null
+                || !handles.adapterItemsField.getDeclaringClass().isInstance(adapter)) {
+            return result;
+        }
+        try {
+            List<Object> items = (List<Object>) handles.adapterItemsField.get(adapter);
+            if (items == null || items.isEmpty()) {
+                return result;
+            }
+            Method getChildPos = recycler.getClass().getMethod("getChildAdapterPosition", View.class);
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View child = group.getChildAt(i);
+                if (child == null || child.getVisibility() != View.VISIBLE) {
+                    continue;
+                }
+                Object posObj = getChildPos.invoke(recycler, child);
+                if (!(posObj instanceof Integer pos) || pos < 0 || pos >= items.size()) {
+                    continue;
+                }
+                if (isDeletedUnpinnedItem(items.get(pos), handles, support, deletedIdSet)) {
+                    result.add(child);
+                }
+            }
+        } catch (Throwable ignored) {
+            return new ArrayList<>();
+        }
+        return result;
+    }
+
+    private static boolean isDeletedUnpinnedItem(
+            Object item,
+            GboardClipboardRuntimeSupport.ReflectionHandles handles,
+            GboardClipboardRuntimeSupport support,
+            Set<Long> deletedIdSet) {
+        if (item == null
+                || item == handles.recentHeader
+                || item == handles.pinnedHeader
+                || item == handles.specialHeader) {
+            return false;
+        }
+        try {
+            if (support.isPinned(handles, item)) {
+                return false;
+            }
+            long id = support.clipId(handles, item);
+            if (deletedIdSet.contains(id)) {
+                return true;
+            }
+            return deletedIdSet.isEmpty() && support.clipItemType(handles, item) == 0;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static int countRemainingRecentItems(
+            List<Object> items,
+            GboardClipboardRuntimeSupport.ReflectionHandles handles,
+            GboardClipboardRuntimeSupport support) {
+        int count = 0;
+        boolean inRecentSection = false;
+        for (int i = 0; i < items.size(); i++) {
+            Object item = items.get(i);
+            if (item == handles.recentHeader) {
+                inRecentSection = true;
+                continue;
+            }
+            if (item == handles.pinnedHeader || item == handles.specialHeader) {
+                if (inRecentSection) {
+                    break;
+                }
+                continue;
+            }
+            if (!inRecentSection) {
+                continue;
+            }
+            try {
+                if (!support.isPinned(handles, item)) {
+                    count++;
+                }
+            } catch (Throwable ignored) {
+                // Skip non-clip entries.
+            }
+        }
+        return count;
     }
 
     private static ImageButton createButton(Context context, int iconColor, Runnable onClick) {
