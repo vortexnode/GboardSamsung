@@ -645,8 +645,12 @@ public final class GboardSecondToolbarRuntime {
             if (pendingSync[0]) {
                 return;
             }
+            Handler handler = mainHandler();
+            if (handler == null) {
+                return;
+            }
             pendingSync[0] = true;
-            bar.post(() -> runSafely(() -> {
+            handler.post(() -> runSafely(() -> {
                 pendingSync[0] = false;
                 if (!isSessionStillValid(service, editor, expectedGeneration)
                         || bar.getParent() == null) {
