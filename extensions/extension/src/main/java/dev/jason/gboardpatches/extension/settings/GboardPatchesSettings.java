@@ -137,6 +137,7 @@ public final class GboardPatchesSettings {
         if (context == null) {
             return;
         }
+        GboardPatchesResetManager.ensureV428DefaultsMigrated(context);
         ensureDefaults(preferencesOrNull(context));
     }
 

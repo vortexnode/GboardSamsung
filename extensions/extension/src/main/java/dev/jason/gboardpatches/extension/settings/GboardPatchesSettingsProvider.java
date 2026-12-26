@@ -35,6 +35,11 @@ public final class GboardPatchesSettingsProvider extends ContentProvider {
         } catch (Throwable ignored) {
             // Never block provider startup.
         }
+        try {
+            GboardPatchesResetManager.ensureV428DefaultsMigrated(getContext());
+        } catch (Throwable ignored) {
+            // Never block provider startup.
+        }
         return true;
     }
 

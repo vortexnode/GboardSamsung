@@ -79,6 +79,11 @@ public final class GboardBackupRestoreSettingsFeature
                 null,
                 true,
                 () -> importPatches(host)));
+        patchesRows.add(new GboardPatchesSettingsContract.CommandRow(
+                text(context, R.string.gboard_patches_reset_all_title),
+                text(context, R.string.gboard_patches_reset_all_summary),
+                true,
+                () -> confirmAndResetAll(host)));
 
         List<GboardPatchesSettingsContract.Row> flagRows = Collections.singletonList(
                 new GboardPatchesSettingsContract.CommandRow(
@@ -107,6 +112,30 @@ public final class GboardBackupRestoreSettingsFeature
                 null,
                 Collections.emptyList(),
                 sections);
+    }
+
+    private static void confirmAndResetAll(GboardPatchesSettingsContract.FeatureHost host) {
+        Context ctx = host.getContext();
+        dev.jason.gboardpatches.extension.settings.GboardPatchesResetManager.showResetConfirmDialog(
+                host,
+                text(ctx, R.string.gboard_patches_reset_all_confirm_title),
+                text(ctx, R.string.gboard_patches_reset_all_confirm_message),
+                text(ctx, R.string.gboard_patches_reset_confirm_action),
+                text(ctx, R.string.gboard_patches_reset_cancel_action),
+                () -> {
+                    dev.jason.gboardpatches.extension.settings.GboardPatchesResetManager
+                            .resetAllPatchSettings(ctx);
+                    GboardPatchesSettingsContract.refresh(host);
+                    GboardPatchesSettingsContract.showMessage(
+                            host, text(ctx, R.string.gboard_patches_reset_all_done));
+                    if (host instanceof GboardPatchesSettingsContract.Host targetHost) {
+                        try {
+                            targetHost.requestTargetRestart();
+                        } catch (Throwable ignored) {
+                            // Next keyboard session picks up defaults cleanly.
+                        }
+                    }
+                });
     }
 
     private static void exportPatches(GboardPatchesSettingsContract.FeatureHost host) {

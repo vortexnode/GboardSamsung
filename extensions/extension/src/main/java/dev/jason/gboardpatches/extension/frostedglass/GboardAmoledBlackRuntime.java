@@ -390,7 +390,7 @@ public final class GboardAmoledBlackRuntime {
         boolean handledAsSurface = false;
         if (view.getTag() instanceof String tag) {
             if (isAmoledSurfaceTag(tag)) {
-                applyBlackSurface(view, state);
+                applyBlackSurface(view, state, "tagged");
                 handledAsSurface = true;
                 if (tag.equals(".keyboard-base-area")
                         || tag.equals(".keyboard-base-area.keyboard-outline")) {
@@ -410,7 +410,7 @@ public final class GboardAmoledBlackRuntime {
                 && !(view instanceof android.widget.TextView)
                 && hasVisibleBackground(view)
                 && isLargeKeyboardBackdrop(view, rootWidth, rootHeight)) {
-            applyBlackSurface(view, state);
+            applyBlackSurface(view, state, "backdrop");
         }
         if (view instanceof ViewGroup group) {
             for (int i = 0; i < group.getChildCount(); i++) {
@@ -457,7 +457,7 @@ public final class GboardAmoledBlackRuntime {
                 break;
             }
             if (hasVisibleBackground(parent)) {
-                applyBlackSurface(parent, state);
+                applyBlackSurface(parent, state, "ancestor");
             }
             if ("com.google.android.libraries.inputmethod.inputview.InputView".equals(parentClass)
                     || parent.getId() == android.R.id.inputArea) {
@@ -488,7 +488,7 @@ public final class GboardAmoledBlackRuntime {
                 || (keyboardHeight > 0 && view.getHeight() >= Math.round(keyboardHeight * 0.50f));
         if (isLargeBackdrop) {
             if (hasVisibleBackground(view) && !isSmallActionControl(view, inputWidth, keyboardHeight)) {
-                applyBlackSurface(view, state);
+                applyBlackSurface(view, state, "oneHanded");
             }
             if (view instanceof android.widget.ImageView imageView
                     && view.getWidth() >= Math.round(inputWidth * 0.50f)
@@ -581,7 +581,7 @@ public final class GboardAmoledBlackRuntime {
                 || tag.startsWith(".space_bar.");
     }
 
-    private static void applyBlackSurface(View view, State state) {
+    private static void applyBlackSurface(View view, State state, String reason) {
         if (view == null) {
             return;
         }
@@ -602,6 +602,24 @@ public final class GboardAmoledBlackRuntime {
         }
         if (isProtectedAnimatedOrVoiceSurface(view, current)) {
             return;
+        }
+        if (dev.jason.gboardpatches.extension.diagnostics.GboardLogManager.isEnabled()
+                && !state.loggedSurfaceViews.containsKey(view)) {
+            state.loggedSurfaceViews.put(view, Boolean.TRUE);
+            Drawable unwrapped = unwrapDrawable(current);
+            String bgName = current == null ? "null" : current.getClass().getName();
+            String unwrappedName = (unwrapped == null || unwrapped == current)
+                    ? "-" : unwrapped.getClass().getName();
+            Object tag = view.getTag();
+            String idHex = id == View.NO_ID ? "NO_ID" : "0x" + Integer.toHexString(id);
+            dev.jason.gboardpatches.extension.diagnostics.GboardLogManager.log(
+                    "AMOLED",
+                    "paint[" + reason + "] view=" + view.getClass().getName()
+                            + " id=" + idHex
+                            + " tag=" + (tag instanceof String ? tag : "none")
+                            + " size=" + view.getWidth() + "x" + view.getHeight()
+                            + " bg=" + bgName
+                            + " unwrapped=" + unwrappedName);
         }
         state.originalSurfaceBackgrounds.put(view, current);
         view.setBackground(new AmoledBlackDrawable());
@@ -864,6 +882,7 @@ public final class GboardAmoledBlackRuntime {
 
     static final class State {
         final Map<View, Drawable> originalSurfaceBackgrounds = new WeakHashMap<>();
+        final Map<View, Boolean> loggedSurfaceViews = new WeakHashMap<>();
         final Map<Drawable, Boolean> tintedKeyDrawables = new IdentityHashMap<>();
         View observedDecor;
         View.OnLayoutChangeListener layoutListener;

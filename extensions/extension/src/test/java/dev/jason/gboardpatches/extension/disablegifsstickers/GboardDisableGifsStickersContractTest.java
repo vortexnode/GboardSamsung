@@ -22,7 +22,11 @@ public final class GboardDisableGifsStickersContractTest {
         SharedPreferences prefs = GboardPatchesSettings.preferences(context);
         prefs.edit().clear().commit();
 
-        Assert.assertTrue(GboardDisableGifsStickersSettings.DEFAULT_ENABLED);
+        Assert.assertFalse(GboardDisableGifsStickersSettings.DEFAULT_ENABLED);
+        Assert.assertSame(Boolean.TRUE, GboardDisableGifsStickersRuntime.applyFlagValue(
+                "enable_sticker_predictions_while_typing", Boolean.TRUE, prefs));
+
+        GboardDisableGifsStickersSettings.writeEnabled(prefs, true);
         Assert.assertSame(Boolean.FALSE, GboardDisableGifsStickersRuntime.applyFlagValue(
                 "enable_sticker_predictions_while_typing", Boolean.TRUE, prefs));
         Assert.assertSame(Boolean.FALSE, GboardDisableGifsStickersRuntime.applyFlagValue(

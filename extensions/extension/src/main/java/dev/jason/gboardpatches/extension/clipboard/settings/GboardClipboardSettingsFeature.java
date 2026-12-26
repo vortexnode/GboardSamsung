@@ -241,12 +241,14 @@ public final class GboardClipboardSettingsFeature
                 if (hasClipboardContentLimit) {
                     contentLimitSettingsRow.appendRow(retentionRows, host);
                 }
+                retentionRows.add(buildResetRow(host, context));
                 sections.add(new GboardPatchesSettingsContract.Section(
                         sectionRetention, retentionRows));
             } else if (hasClipboardContentLimit) {
                 List<GboardPatchesSettingsContract.Row> retentionRows =
                         new ArrayList<GboardPatchesSettingsContract.Row>();
                 contentLimitSettingsRow.appendRow(retentionRows, host);
+                retentionRows.add(buildResetRow(host, context));
                 sections.add(new GboardPatchesSettingsContract.Section(
                         sectionRetention, retentionRows));
             }
@@ -267,6 +269,35 @@ public final class GboardClipboardSettingsFeature
             Log.w(TAG, "Failed to render clipboard settings screen", throwable);
             return buildErrorScreen();
         }
+    }
+
+    private static GboardPatchesSettingsContract.Row buildResetRow(
+            GboardPatchesSettingsContract.FeatureHost host, Context context) {
+        return new GboardPatchesSettingsContract.ActionRow(
+                GboardSettingsText.get(context, R.string.gboard_patches_reset_section_title),
+                GboardSettingsText.get(context, R.string.gboard_patches_reset_section_summary),
+                true,
+                false,
+                () -> dev.jason.gboardpatches.extension.settings.GboardPatchesResetManager
+                        .showResetConfirmDialog(
+                                host,
+                                GboardSettingsText.get(context,
+                                        R.string.gboard_patches_reset_section_confirm_title),
+                                GboardSettingsText.get(context,
+                                        R.string.gboard_patches_reset_section_confirm_message),
+                                GboardSettingsText.get(context,
+                                        R.string.gboard_patches_reset_confirm_action),
+                                GboardSettingsText.get(context,
+                                        R.string.gboard_patches_reset_cancel_action),
+                                () -> {
+                                    dev.jason.gboardpatches.extension.settings
+                                            .GboardPatchesResetManager.resetClipboardSettings(context);
+                                    GboardPatchesSettingsContract.refresh(host);
+                                    GboardPatchesSettingsContract.showMessage(
+                                            host,
+                                            GboardSettingsText.get(context,
+                                                    R.string.gboard_patches_reset_section_done));
+                                }));
     }
 
     private GboardPatchesSettingsContract.Screen buildErrorScreen() {
