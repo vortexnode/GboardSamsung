@@ -63,13 +63,15 @@ jobs:
         env:
           GITHUB_ACTOR: ${{ github.repository_owner }}
           GITHUB_TOKEN: ${{ secrets.MORPHE_PACKAGES_TOKEN }}
-        run: ./gradlew :patches:test :extensions:extension:testDebugUnitTest :extensions:calculator:testDebugUnitTest
+        run: |
+          set -o pipefail
+          ./gradlew :patches:test :extensions:extension:testDebugUnitTest :extensions:calculator:testDebugUnitTest 2>&1 | tee /tmp/gradle-test.log
 
       - name: Annotate failing unit tests
         if: failure()
         run: |
           python3 - <<'PY'
-          import glob, xml.etree.ElementTree as ET
+          import glob, os, xml.etree.ElementTree as ET
           count = 0
           for path in sorted(glob.glob("**/test-results/**/TEST-*.xml", recursive=True)):
               try:
@@ -86,8 +88,16 @@ jobs:
                       msg = (fail.attrib.get("message") or (fail.text or "")).strip().splitlines()[0][:240]
                       print(f"::error title={cls}#{name}::{msg}")
                       count += 1
-                      if count >= 20:
-                          raise SystemExit(0)
+                      if count >= 15:
+                          break
+              if count >= 15:
+                  break
+          if count == 0 and os.path.exists("/tmp/gradle-test.log"):
+              with open("/tmp/gradle-test.log", "r", encoding="utf-8", errors="replace") as f:
+                  lines = [l.rstrip() for l in f]
+              err_lines = [l for l in lines if "error:" in l or "FAILED" in l or "Exception" in l or "Execution failed" in l][-15:]
+              for l in err_lines:
+                  print(f"::error title=gradle::{l[:240]}")
           PY
 
       - name: Verify patches-list.json is up to date
