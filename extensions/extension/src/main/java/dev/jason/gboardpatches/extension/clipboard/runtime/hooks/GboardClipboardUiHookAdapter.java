@@ -159,6 +159,7 @@ final class GboardClipboardUiHookAdapter {
 
         List<Object> items = adapterItems(handles, receiver);
         if (items == null || position < 0 || position >= items.size()) {
+            support.clearBoundClip(textView);
             clearCountdownBinding(textView, null);
             return;
         }
@@ -166,6 +167,7 @@ final class GboardClipboardUiHookAdapter {
         Object clip = items.get(position);
         if (clip == null || clip == handles.recentHeader || clip == handles.pinnedHeader
                 || clip == handles.specialHeader) {
+            support.clearBoundClip(textView);
             clearCountdownBinding(textView, null);
             return;
         }

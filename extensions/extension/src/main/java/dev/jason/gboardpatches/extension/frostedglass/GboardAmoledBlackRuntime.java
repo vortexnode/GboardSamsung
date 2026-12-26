@@ -494,8 +494,11 @@ public final class GboardAmoledBlackRuntime {
                     && view.getWidth() >= Math.round(inputWidth * 0.50f)
                     && keyboardHeight > 0
                     && view.getHeight() >= Math.round(keyboardHeight * 0.50f)) {
-                Drawable drawable = unwrapDrawable(imageView.getDrawable());
-                if (drawable != null && drawable.getAlpha() > 0) {
+                Drawable rawDrawable = imageView.getDrawable();
+                Drawable drawable = unwrapDrawable(rawDrawable);
+                if (drawable != null
+                        && drawable.getAlpha() > 0
+                        && !isProtectedAnimatedOrVoiceSurface(imageView, rawDrawable)) {
                     applyBlackDrawableTint(drawable, state);
                 }
             }
@@ -597,8 +600,91 @@ public final class GboardAmoledBlackRuntime {
                     "AMOLED", "preserved GboardKeyEffectsBackgroundDrawable on surface");
             return;
         }
+        if (isProtectedAnimatedOrVoiceSurface(view, current)) {
+            return;
+        }
         state.originalSurfaceBackgrounds.put(view, current);
         view.setBackground(new AmoledBlackDrawable());
+    }
+
+    static boolean isProtectedAnimatedOrVoiceSurface(View view, Drawable drawable) {
+        if (isAnimatedOrGlowDrawable(drawable, 0)) {
+            return true;
+        }
+        if (view == null) {
+            return false;
+        }
+        if (matchesVoiceOrAnimationToken(view.getClass().getName())) {
+            return true;
+        }
+        if (view.getTag() instanceof String tag && matchesVoiceOrAnimationToken(tag)) {
+            return true;
+        }
+        int id = view.getId();
+        if (id != View.NO_ID && id != 0) {
+            try {
+                String entryName = view.getResources().getResourceEntryName(id);
+                if (matchesVoiceOrAnimationToken(entryName)) {
+                    return true;
+                }
+            } catch (Throwable ignored) {
+                // Synthetic or unknown resource IDs have no entry name.
+            }
+        }
+        return false;
+    }
+
+    private static boolean isAnimatedOrGlowDrawable(Drawable drawable, int depth) {
+        if (drawable == null || depth > 4) {
+            return false;
+        }
+        if (drawable instanceof android.graphics.drawable.Animatable) {
+            return true;
+        }
+        if (matchesVoiceOrAnimationToken(drawable.getClass().getName())) {
+            return true;
+        }
+        Drawable unwrapped = unwrapDrawable(drawable);
+        if (unwrapped != null && unwrapped != drawable) {
+            if (isAnimatedOrGlowDrawable(unwrapped, depth + 1)) {
+                return true;
+            }
+        }
+        if (drawable instanceof android.graphics.drawable.LayerDrawable layerDrawable) {
+            int count = Math.min(layerDrawable.getNumberOfLayers(), 8);
+            for (int i = 0; i < count; i++) {
+                if (isAnimatedOrGlowDrawable(layerDrawable.getDrawable(i), depth + 1)) {
+                    return true;
+                }
+            }
+        }
+        Drawable current = drawable.getCurrent();
+        if (current != null && current != drawable && current != unwrapped) {
+            return isAnimatedOrGlowDrawable(current, depth + 1);
+        }
+        return false;
+    }
+
+    private static boolean matchesVoiceOrAnimationToken(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return false;
+        }
+        String lower = raw.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains("voice")
+                || lower.contains("dictation")
+                || lower.contains("nga")
+                || lower.contains("glow")
+                || lower.contains("lottie")
+                || lower.contains("rambler")
+                || lower.contains("listening")
+                || lower.contains("assistant")
+                || lower.contains("aurora")
+                || lower.contains("spark")
+                || lower.contains("waveform")
+                || lower.contains("soundlevel")
+                || lower.contains("speech")
+                || lower.contains("halo")
+                || lower.contains("rainbow");
     }
 
     private static void applyCharcoalKey(View view, State state) {

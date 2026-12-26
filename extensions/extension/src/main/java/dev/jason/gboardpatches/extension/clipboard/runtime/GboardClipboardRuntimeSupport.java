@@ -107,6 +107,12 @@ final class GboardClipboardRuntimeSupport {
         }
     }
 
+    void clearBoundClip(TextView textView) {
+        if (textView != null) {
+            boundClipByTextView.remove(textView);
+        }
+    }
+
     BoundClipInfo boundClipInfo(TextView textView) {
         return textView == null ? null : boundClipByTextView.get(textView);
     }
