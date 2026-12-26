@@ -17214,6 +17214,28 @@ Parantezler: () ve Geleneksel Çince Gboard tam genişlikli （） parantezlerin
         <translation locale="nl">Color gradient</translation>
         <translation locale="sw">Color gradient</translation>
     </string>
+    <string name="gboard_patches_key_effects_keycolor_gradient_top">
+        <translation locale="en">Top gradient</translation>
+        <translation locale="ru">Верхний градиент</translation>
+        <translation locale="uk">Верхній градієнт</translation>
+        <translation locale="es">Degradado superior</translation>
+        <translation locale="pt">Gradiente superior</translation>
+        <translation locale="de">Farbverlauf oben</translation>
+        <translation locale="fr">Dégradé supérieur</translation>
+        <translation locale="it">Sfumatura superiore</translation>
+        <translation locale="pl">Gradient górny</translation>
+        <translation locale="tr">Üst gradyan</translation>
+        <translation locale="ar">تدرج علوي</translation>
+        <translation locale="fa">گرادیان بالایی</translation>
+        <translation locale="hi">ऊपरी ग्रेडिएंट</translation>
+        <translation locale="zh">顶部渐变</translation>
+        <translation locale="ja">上部グラデーション</translation>
+        <translation locale="ko">상단 그라데이션</translation>
+        <translation locale="id">Gradien atas</translation>
+        <translation locale="vi">Chuyển màu trên</translation>
+        <translation locale="nl">Bovenste verloop</translation>
+        <translation locale="sw">Gradianti ya juu</translation>
+    </string>
     <string name="gboard_patches_key_effects_keycolor_border">
         <translation locale="en">Glowing border</translation>
         <translation locale="ru">Светящаяся рамка</translation>

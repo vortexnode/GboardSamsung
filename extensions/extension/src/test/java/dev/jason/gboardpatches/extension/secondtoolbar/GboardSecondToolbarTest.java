@@ -866,6 +866,7 @@ public final class GboardSecondToolbarTest {
 
         ready[0] = true;
         service.headerHolder.layout(0, 0, 420, 48);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
         assertEquals(2, buttons.getChildCount());
         assertTrue(buttons.getChildAt(0).isEnabled());
         assertTrue(buttons.getChildAt(1).isEnabled());

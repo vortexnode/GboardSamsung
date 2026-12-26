@@ -632,6 +632,7 @@ public final class GboardSecondToolbarRuntime {
         if (headerHolder == null) {
             return;
         }
+        final boolean[] pendingSync = new boolean[] {false};
         View.OnLayoutChangeListener listener = (v, left, top, right, bottom,
                 oldLeft, oldTop, oldRight, oldBottom) -> runSafely(() -> {
             int newW = right - left;
@@ -641,22 +642,29 @@ public final class GboardSecondToolbarRuntime {
             if ((newW == oldW && newH == oldH) || newW <= 0) {
                 return;
             }
-            if (!isSessionStillValid(service, editor, expectedGeneration)
-                    || bar.getParent() == null) {
-                detachHeaderLayoutObserver();
+            if (pendingSync[0]) {
                 return;
             }
-            ToolbarState current = currentActiveState();
-            if (needsButtonRefresh(current)) {
-                ToolbarState refreshed = refreshMountedToolbarIfChanged(
-                        service, editor, expectedGeneration);
-                if (refreshed != null) {
-                    current = refreshed;
+            pendingSync[0] = true;
+            bar.post(() -> runSafely(() -> {
+                pendingSync[0] = false;
+                if (!isSessionStillValid(service, editor, expectedGeneration)
+                        || bar.getParent() == null) {
+                    detachHeaderLayoutObserver();
+                    return;
                 }
-            }
-            if (bar.getParent() != null) {
-                syncHeaderAppearance(bar, v, current != null ? current : state);
-            }
+                ToolbarState current = currentActiveState();
+                if (needsButtonRefresh(current)) {
+                    ToolbarState refreshed = refreshMountedToolbarIfChanged(
+                            service, editor, expectedGeneration);
+                    if (refreshed != null) {
+                        current = refreshed;
+                    }
+                }
+                if (bar.getParent() != null) {
+                    syncHeaderAppearance(bar, v, current != null ? current : state);
+                }
+            }));
         });
         headerHolder.addOnLayoutChangeListener(listener);
         synchronized (LOCK) {

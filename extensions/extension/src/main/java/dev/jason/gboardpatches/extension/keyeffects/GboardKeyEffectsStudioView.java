@@ -224,6 +224,7 @@ public final class GboardKeyEffectsStudioView {
                         GboardKeyEffectsSettings.KEY_COLOR_WATERCOLOR,
                         GboardKeyEffectsSettings.KEY_COLOR_INK_DROP,
                         GboardKeyEffectsSettings.KEY_COLOR_GRADIENT,
+                        GboardKeyEffectsSettings.KEY_COLOR_GRADIENT_TOP,
                         GboardKeyEffectsSettings.KEY_COLOR_BORDER
                 };
                 labels = new int[] {
@@ -233,6 +234,7 @@ public final class GboardKeyEffectsStudioView {
                         R.string.gboard_patches_key_effects_keycolor_watercolor,
                         R.string.gboard_patches_key_effects_keycolor_ink_drop,
                         R.string.gboard_patches_key_effects_keycolor_gradient,
+                        R.string.gboard_patches_key_effects_keycolor_gradient_top,
                         R.string.gboard_patches_key_effects_keycolor_border
                 };
                 currentSelected = GboardKeyEffectsSettings.getKeyColorMode(context);
