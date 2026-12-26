@@ -88,12 +88,13 @@ public final class GboardSecondToolbarTest {
 
         List<dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsContract.Row> layoutRows =
                 sections.get(1).getItems();
-        assertEquals(5, layoutRows.size());
+        assertEquals(6, layoutRows.size());
         assertTrue(layoutRows.get(0) instanceof dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsContract.SelectorRow);
         assertTrue(layoutRows.get(1) instanceof dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsContract.SelectorRow);
         assertTrue(layoutRows.get(2) instanceof dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsContract.SliderRow);
         assertTrue(layoutRows.get(3) instanceof dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsContract.SliderRow);
         assertTrue(layoutRows.get(4) instanceof dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsContract.SliderRow);
+        assertTrue(layoutRows.get(5) instanceof dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsContract.ActionRow);
 
         dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsContract.SliderRow visibleCountSlider =
                 (dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsContract.SliderRow) layoutRows.get(2);
