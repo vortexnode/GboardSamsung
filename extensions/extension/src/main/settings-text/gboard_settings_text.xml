@@ -27132,4 +27132,26 @@ Added localizations for all icons and labels in the tools menu: they now automat
     <translation locale="nl">Instellingen teruggezet naar standaard</translation>
     <translation locale="sw">Mipangilio imewekwa upya kwa chaguomsingi</translation>
   </string>
+  <string name="gboard_patches_backup_module_ocr">
+    <translation locale="en">OCR text recognition</translation>
+    <translation locale="ru">Распознавание текста (OCR)</translation>
+    <translation locale="uk">Розпізнавання тексту (OCR)</translation>
+    <translation locale="es">Reconocimiento de texto (OCR)</translation>
+    <translation locale="pt">Reconhecimento de texto (OCR)</translation>
+    <translation locale="de">Texterkennung (OCR)</translation>
+    <translation locale="fr">Reconnaissance de texte (OCR)</translation>
+    <translation locale="it">Riconoscimento testo (OCR)</translation>
+    <translation locale="pl">Rozpoznawanie tekstu (OCR)</translation>
+    <translation locale="tr">Metin tanıma (OCR)</translation>
+    <translation locale="ar">التعرف على النص (OCR)</translation>
+    <translation locale="fa">تشخیص متن (OCR)</translation>
+    <translation locale="hi">टेक्स्ट पहचान (OCR)</translation>
+    <translation locale="zh">文字识别 (OCR)</translation>
+    <translation locale="ja">テキスト認識 (OCR)</translation>
+    <translation locale="ko">텍스트 인식 (OCR)</translation>
+    <translation locale="id">Pengenalan teks (OCR)</translation>
+    <translation locale="vi">Nhận dạng văn bản (OCR)</translation>
+    <translation locale="nl">Tekstherkenning (OCR)</translation>
+    <translation locale="sw">Utambuzi wa maandishi (OCR)</translation>
+  </string>
 </settings-text>

@@ -23,9 +23,11 @@ import dev.jason.gboardpatches.extension.settings.GboardSettingsText;
 import dev.jason.gboardpatches.extension.clipboard.GboardClipboardSettings;
 import dev.jason.gboardpatches.extension.clipboardcontentlimit.GboardClipboardContentLimitSettings;
 import dev.jason.gboardpatches.extension.manualincognito.GboardManualIncognitoSettings;
+import dev.jason.gboardpatches.extension.ocr.GboardOcrSettings;
 import dev.jason.gboardpatches.extension.settingshomepage.GboardSettingsHomepageSettings;
 import dev.jason.gboardpatches.extension.symbolfooter.GboardSymbolFooterOrderSettings;
 import dev.jason.gboardpatches.extension.writingtools.GboardAiWritingToolsSettings;
+import dev.jason.gboardpatches.extension.settings.GboardPatchesResetManager;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesSettings;
 import dev.jason.gboardpatches.extension.textshortcuts.GboardTextShortcutsSettings;
 
@@ -66,6 +68,8 @@ public final class GboardPatchesBackupManager {
             new BackupModuleDescriptor("gboard-patches.clipboard-content-limit",
                     "Clipboard content limit", GboardClipboardContentLimitSettings.PREF_FILE,
                     null),
+            new BackupModuleDescriptor("gboard-patches.ocr", "OCR engine",
+                    GboardOcrSettings.PREF_FILE, null),
             new BackupModuleDescriptor("gboard-patches.custom-symbol-recents",
                     "Custom symbol recents", "gboardpatches_gboard_symbol_recents", null),
             new BackupModuleDescriptor("gboard-patches.text-shortcuts",
@@ -105,6 +109,7 @@ public final class GboardPatchesBackupManager {
             case "gboard-patches.symbol-footer" -> R.string.gboard_patches_backup_module_symbol_footer;
             case "gboard-patches.ai-writing-tools" -> R.string.gboard_patches_backup_module_ai_writing_tools;
             case "gboard-patches.clipboard-content-limit" -> R.string.gboard_patches_backup_module_clipboard_content_limit;
+            case "gboard-patches.ocr" -> R.string.gboard_patches_backup_module_ocr;
             case "gboard-patches.custom-symbol-recents" -> R.string.gboard_patches_backup_module_custom_symbol_recents;
             case "gboard-patches.text-shortcuts" -> R.string.gboard_patches_backup_module_text_shortcuts;
             case "gboard-stock.personal-dictionary" -> R.string.gboard_patches_backup_module_personal_dictionary;
@@ -164,8 +169,16 @@ public final class GboardPatchesBackupManager {
             Set<String> selectedModuleIds, RestoreMode mode) {
         RestoreMode effectiveMode = mode == null ? RestoreMode.REPLACE : mode;
         RestoreResult result = restoreBackup(openStores(context), jsonText, selectedModuleIds, effectiveMode);
-        return result.withMirrorsSynchronized(
-                synchronizeRemoteMirrors(context, selectedModuleIds, effectiveMode));
+        if (context != null && selectedModuleIds != null) {
+            for (BackupModuleDescriptor descriptor : MODULE_CATALOG) {
+                if (selectedModuleIds.contains(descriptor.logicalId)) {
+                    GboardPatchesSettings.clearDeStoreIfNonEmpty(context, descriptor.physicalName);
+                }
+            }
+        }
+        boolean mirrorsOk = synchronizeRemoteMirrors(context, selectedModuleIds, effectiveMode);
+        GboardPatchesResetManager.invalidateAllCaches();
+        return result.withMirrorsSynchronized(mirrorsOk);
     }
 
     static String exportBackup(Map<String, SharedPreferences> stores) {

@@ -330,7 +330,7 @@ public final class GboardPatchesResetManager {
         }
     }
 
-    private static void invalidateAllCaches() {
+    public static void invalidateAllCaches() {
         try { GboardLiquidGlassSettings.invalidateCache(); } catch (Throwable ignored) { }
         try { GboardFastAccessBarSettings.invalidateCache(); } catch (Throwable ignored) { }
         try { GboardKeySoundsEngine.invalidateCache(); } catch (Throwable ignored) { }

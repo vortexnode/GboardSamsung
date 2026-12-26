@@ -295,4 +295,18 @@ public final class GboardPatchesSettings {
             return null;
         }
     }
+
+    public static void clearDeStoreIfNonEmpty(Context context, String storeName) {
+        SharedPreferences de = openDeStore(context, storeName);
+        if (de == null) {
+            return;
+        }
+        try {
+            if (!de.getAll().isEmpty()) {
+                de.edit().clear().commit();
+            }
+        } catch (Throwable ignored) {
+            // Best-effort DE cleanup.
+        }
+    }
 }

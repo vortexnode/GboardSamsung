@@ -603,6 +603,11 @@ public final class GboardAmoledBlackRuntime {
         if (isProtectedAnimatedOrVoiceSurface(view, current)) {
             return;
         }
+        if ("backdrop".equals(reason)
+                && view.getTag() == null
+                && !isStandardBackdropDrawable(current)) {
+            return;
+        }
         if (dev.jason.gboardpatches.extension.diagnostics.GboardLogManager.isEnabled()
                 && !state.loggedSurfaceViews.containsKey(view)) {
             state.loggedSurfaceViews.put(view, Boolean.TRUE);
@@ -623,6 +628,17 @@ public final class GboardAmoledBlackRuntime {
         }
         state.originalSurfaceBackgrounds.put(view, current);
         view.setBackground(new AmoledBlackDrawable());
+    }
+
+    static boolean isStandardBackdropDrawable(Drawable drawable) {
+        Drawable target = unwrapDrawable(drawable);
+        if (target == null) {
+            return false;
+        }
+        String name = target.getClass().getName();
+        return name.startsWith("android.graphics.drawable.")
+                || name.startsWith("androidx.")
+                || name.startsWith("com.google.android.material.");
     }
 
     static boolean isProtectedAnimatedOrVoiceSurface(View view, Drawable drawable) {

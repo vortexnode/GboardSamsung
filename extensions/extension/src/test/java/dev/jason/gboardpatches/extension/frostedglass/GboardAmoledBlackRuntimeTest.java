@@ -78,6 +78,25 @@ public class GboardAmoledBlackRuntimeTest {
         }
     }
 
+    private static final class FakeCustomObfuscatedDrawable extends Drawable {
+        @Override
+        public void draw(Canvas canvas) {
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+        }
+
+        @Override
+        public void setColorFilter(ColorFilter colorFilter) {
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+    }
+
     private static void layoutView(View view, int left, int top, int right, int bottom) {
         view.measure(
                 View.MeasureSpec.makeMeasureSpec(right - left, View.MeasureSpec.EXACTLY),
@@ -127,6 +146,11 @@ public class GboardAmoledBlackRuntimeTest {
         ramblerGlowView.setBackground(ramblerOriginal);
         root.addView(ramblerGlowView);
 
+        View untaggedCustomEffectHeader = new View(context);
+        Drawable customObfuscatedBg = new FakeCustomObfuscatedDrawable();
+        untaggedCustomEffectHeader.setBackground(customObfuscatedBg);
+        root.addView(untaggedCustomEffectHeader);
+
         layoutView(root, 0, 0, 1080, 2000);
         layoutView(navBarBg, 0, 1880, 1080, 2000);
         layoutView(keyboardBase, 0, 1200, 1080, 1880);
@@ -135,6 +159,7 @@ public class GboardAmoledBlackRuntimeTest {
         layoutView(animatableHeaderGlow, 0, 1200, 1080, 1280);
         layoutView(layeredHeaderGlow, 0, 1200, 1080, 1280);
         layoutView(ramblerGlowView, 0, 1200, 1080, 1280);
+        layoutView(untaggedCustomEffectHeader, 0, 1200, 1080, 1316);
 
         GboardAmoledBlackRuntime.State state = new GboardAmoledBlackRuntime.State();
         GboardAmoledBlackRuntime.applyToHierarchy(root, state);
@@ -153,12 +178,15 @@ public class GboardAmoledBlackRuntimeTest {
         assertEquals(GboardAmoledBlackRuntime.AMOLED_BACKGROUND_COLOR,
                 ((ColorDrawable) untaggedBackdrop.getBackground()).getColor());
 
-        // Rambler / voice / animated glow surfaces must remain untouched.
+        // Rambler / voice / animated glow surfaces (including obfuscated non-framework custom
+        // Drawables like flw on untagged ScaledKeyboardViewInner) must remain untouched.
         assertSame(animatableGlow, animatableHeaderGlow.getBackground());
         assertSame(layeredGlow, layeredHeaderGlow.getBackground());
         assertSame(ramblerOriginal, ramblerGlowView.getBackground());
+        assertSame(customObfuscatedBg, untaggedCustomEffectHeader.getBackground());
         assertFalse(state.originalSurfaceBackgrounds.containsKey(animatableHeaderGlow));
         assertFalse(state.originalSurfaceBackgrounds.containsKey(layeredHeaderGlow));
         assertFalse(state.originalSurfaceBackgrounds.containsKey(ramblerGlowView));
+        assertFalse(state.originalSurfaceBackgrounds.containsKey(untaggedCustomEffectHeader));
     }
 }
