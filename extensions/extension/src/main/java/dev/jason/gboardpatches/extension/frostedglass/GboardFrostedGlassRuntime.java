@@ -532,6 +532,21 @@ public final class GboardFrostedGlassRuntime {
                 window.setBackgroundDrawable(state.originalWindowBackground);
                 state.windowBackgroundChanged = false;
             }
+            if (Build.VERSION.SDK_INT >= 37) {
+                GboardFrostedGlassShape shape = GboardFrostedGlassShape.resolve(root, root.getBackground());
+                if (shape != null) {
+                    boolean changed = !state.windowBackgroundChanged || state.windowRadiusPx != radiusPx;
+                    applyWindowBlur(window, root, shape, radiusPx, customOpacity, state);
+                    reconcileWindowStrip(window, root, customOpacity, state);
+                    if (changed) {
+                        Log.i(TAG, "applied window blur (API 37+) radius=" + radiusPx);
+                    }
+                    state.ready = true;
+                    return;
+                }
+                disable(window);
+                return;
+            }
             // Prefer the keyboard-local compositor surface even for bounded windows: a
             // Window outline cannot express asymmetric corners or exclude the nav area.
             if (applyMiuiLocalBlur(window, decor, root, radiusPx, customOpacity, state)) {
