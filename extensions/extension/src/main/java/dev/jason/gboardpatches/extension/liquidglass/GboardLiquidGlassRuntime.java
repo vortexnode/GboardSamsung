@@ -829,11 +829,15 @@ public final class GboardLiquidGlassRuntime {
         }
         inkBitmap.eraseColor(0);
         Canvas cv = new Canvas(inkBitmap);
-        if (label instanceof TextView tv) {
+        if (label.getBackground() == null) {
+            label.draw(cv);
+        } else if (label instanceof TextView tv) {
             Layout lay = tv.getLayout();
             if (lay == null) return null;
             int saved = cv.save();
+            int prevColor = tv.getPaint().getColor();
             try {
+                tv.getPaint().setColor(tv.getCurrentTextColor());
                 cv.clipRect(0, 0, w, h);
                 int padTop = tv.getExtendedPaddingTop();
                 int vSpace = h - tv.getCompoundPaddingTop() - tv.getCompoundPaddingBottom();
@@ -850,10 +854,9 @@ public final class GboardLiquidGlassRuntime {
                 cv.translate(tv.getCompoundPaddingLeft() - tv.getScrollX(), padTop + vOff - tv.getScrollY());
                 lay.draw(cv);
             } finally {
+                tv.getPaint().setColor(prevColor);
                 cv.restoreToCount(saved);
             }
-        } else if (label.getBackground() == null) {
-            label.draw(cv);
         } else {
             return null;
         }
