@@ -2244,6 +2244,15 @@ public final class GboardLiquidGlassRuntime {
                     : readConfigSnapshot(context);
             if (!cfg.enabled) return;
             boolean dark = isDarkTheme(context);
+            View buttonsContainer = "gboard-second-toolbar-buttons".equals(view.getTag())
+                    ? view
+                    : view.findViewWithTag("gboard-second-toolbar-buttons");
+            if (buttonsContainer instanceof ViewGroup buttonsRow) {
+                for (int i = 0; i < buttonsRow.getChildCount(); i++) {
+                    reconcileSecondToolbarButton(buttonsRow.getChildAt(i), cfg, dark);
+                }
+                return;
+            }
             if (view.isShown() && view.getWidth() > 0 && view.getHeight() > 0) {
                 reconcileExtraGlassViews(view, cfg, dark);
                 return;
@@ -2263,13 +2272,13 @@ public final class GboardLiquidGlassRuntime {
                         int oldTop,
                         int oldRight,
                         int oldBottom) {
-                    if ((right - left) <= 0 || (bottom - top) <= 0) {
+                    if ((right - left) <= 0 || (bottom - top) <= 0 || !v.isShown()) {
                         return;
                     }
                     v.removeOnLayoutChangeListener(this);
                     PENDING_EXTRA_GLASS_LAYOUT.remove(v);
                     try {
-                        if (!v.isAttachedToWindow() || !v.isShown()) {
+                        if (!v.isAttachedToWindow()) {
                             return;
                         }
                         Context c = v.getContext();
@@ -2286,6 +2295,46 @@ public final class GboardLiquidGlassRuntime {
             PENDING_EXTRA_GLASS_LAYOUT.put(view, oneShot);
             view.addOnLayoutChangeListener(oneShot);
         } catch (Throwable ignored) {
+        }
+    }
+
+    private static void reconcileSecondToolbarButton(View v, ConfigSnapshot cfg, boolean dark) {
+        if (v == null || v.getVisibility() != View.VISIBLE || TRACKED_SOFT_KEYS.containsKey(v)) {
+            return;
+        }
+        TRACKED_EXTRA_VIEWS.put(v, Boolean.TRUE);
+        Drawable currentBg = v.getBackground();
+        if (currentBg != null && !(currentBg instanceof GboardLiquidGlassKeyDrawable)) {
+            SAVED_ORIGINAL_BACKGROUNDS.putIfAbsent(v, currentBg);
+        } else if (currentBg == null && !SAVED_ORIGINAL_BACKGROUNDS.containsKey(v)) {
+            SAVED_ORIGINAL_BACKGROUNDS.put(v, null);
+        }
+        GboardLiquidGlassKeyDrawable drawable;
+        if (currentBg instanceof GboardLiquidGlassKeyDrawable existing
+                && existing.matches(dark, false, true)) {
+            drawable = existing;
+            drawable.updateConfig(cfg.edgePct, cfg.tintPct, cfg.dispPct, false, false);
+        } else {
+            if (currentBg instanceof GboardLiquidGlassKeyDrawable oldGlass) {
+                oldGlass.detach();
+            }
+            drawable = new GboardLiquidGlassKeyDrawable(
+                    v, v, dark, false, true,
+                    cfg.edgePct, cfg.tintPct, cfg.dispPct, false, false);
+            v.setBackground(drawable);
+        }
+        drawable.updateFineTune(cfg.thicknessPct, cfg.depthPct);
+        drawable.setRoundAccentMode(0);
+        if (v instanceof ViewGroup btnGroup) {
+            int tint = dark ? DARK_ICON_TINT : LIGHT_ICON_TINT;
+            for (int i = 0; i < btnGroup.getChildCount(); i++) {
+                View ch = btnGroup.getChildAt(i);
+                if (ch instanceof ImageView iv && iv.getDrawable() != null) {
+                    applyIconFilterIfNeeded(iv, dark);
+                } else if (ch instanceof TextView tv) {
+                    applyTextColorIfNeeded(tv, tint);
+                }
+            }
         }
     }
 
