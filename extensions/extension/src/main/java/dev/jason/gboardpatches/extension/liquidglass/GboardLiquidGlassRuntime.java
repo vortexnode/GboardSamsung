@@ -66,7 +66,7 @@ public final class GboardLiquidGlassRuntime {
     private static final String SIDE_FRAME_TAG = ".side-frame-button";
 
     private static final long CONFIG_CACHE_TTL_MS = 250L;
-    private static final long PERIODIC_RECONCILE_INTERVAL_MS = 250L;
+    private static final long PERIODIC_RECONCILE_INTERVAL_MS = 2000L;
     private static final int DARK_ICON_TINT = 0xFFF1F3F4;
     private static final int LIGHT_ICON_TINT = 0xFF1F2329;
     private static final PorterDuffColorFilter DARK_ICON_FILTER =
@@ -76,6 +76,7 @@ public final class GboardLiquidGlassRuntime {
 
     private static final Map<View, Drawable> SAVED_ORIGINAL_BACKGROUNDS = new WeakHashMap<>();
     private static final Map<View, Drawable> SAVED_ORIGINAL_FOREGROUNDS = new WeakHashMap<>();
+    private static final Map<Drawable, Boolean> STRIPPED_FOREGROUNDS = new WeakHashMap<>();
     private static final Map<ImageView, Drawable> SAVED_ORIGINAL_IMAGE_DRAWABLES = new WeakHashMap<>();
     private static final Map<ImageView, ColorFilter> SAVED_ORIGINAL_IMAGE_FILTERS = new WeakHashMap<>();
     private static final Map<View, HintSig> SAVED_HINT_SIGS = new WeakHashMap<>();
@@ -84,6 +85,7 @@ public final class GboardLiquidGlassRuntime {
     private static final Map<View, Boolean> TRACKED_EXTRA_VIEWS = new WeakHashMap<>();
     private static final Map<TextView, String> CENTERED_CAND_SIG = new WeakHashMap<>();
     private static final Map<TextView, Float> CENTERED_CAND_TY = new WeakHashMap<>();
+    private static final Map<View, String> CENTERED_PILL_X_SIG = new WeakHashMap<>();
     private static final Map<View, RootWatcher> WATCHED_ROOTS = new WeakHashMap<>();
 
     private static Bitmap inkBitmap;
@@ -476,11 +478,13 @@ public final class GboardLiquidGlassRuntime {
         stripInnerFills(softKeyView, context);
 
         GboardLiquidGlassKeyDrawable drawable;
+        boolean keyLens = cfg.lensEnabled && !clipboardItem && !accessPointItem;
+        boolean keyJelly = cfg.jellyEnabled && !clipboardItem && !accessPointItem;
         if (currentBg instanceof GboardLiquidGlassKeyDrawable existing
                 && existing.matches(dark, target.actionKey, target.pillShape)) {
             drawable = existing;
             drawable.updateConfig(
-                    cfg.edgePct, cfg.tintPct, cfg.dispPct, cfg.lensEnabled, cfg.jellyEnabled);
+                    cfg.edgePct, cfg.tintPct, cfg.dispPct, keyLens, keyJelly);
         } else {
             if (currentBg instanceof GboardLiquidGlassKeyDrawable oldGlass) {
                 oldGlass.detach();
@@ -488,8 +492,7 @@ public final class GboardLiquidGlassRuntime {
             drawable = new GboardLiquidGlassKeyDrawable(
                     softKeyView, softKeyView, dark, target.actionKey, target.pillShape,
                     cfg.edgePct, cfg.tintPct, cfg.dispPct,
-                    cfg.lensEnabled && !clipboardItem && !accessPointItem,
-                    cfg.jellyEnabled && !clipboardItem && !accessPointItem);
+                    keyLens, keyJelly);
             softKeyView.setBackground(drawable);
         }
         drawable.updateFineTune(cfg.thicknessPct, cfg.depthPct);
@@ -826,12 +829,33 @@ public final class GboardLiquidGlassRuntime {
         }
         inkBitmap.eraseColor(0);
         Canvas cv = new Canvas(inkBitmap);
-        Drawable bg = label.getBackground();
-        if (bg != null) label.setBackground(null);
-        try {
+        if (label instanceof TextView tv) {
+            Layout lay = tv.getLayout();
+            if (lay == null) return null;
+            int saved = cv.save();
+            try {
+                cv.clipRect(0, 0, w, h);
+                int padTop = tv.getExtendedPaddingTop();
+                int vSpace = h - tv.getCompoundPaddingTop() - tv.getCompoundPaddingBottom();
+                int layH = lay.getHeight();
+                int vOff = 0;
+                if (layH < vSpace) {
+                    int vGrav = tv.getGravity() & Gravity.VERTICAL_GRAVITY_MASK;
+                    if (vGrav == Gravity.CENTER_VERTICAL) {
+                        vOff = (vSpace - layH) >> 1;
+                    } else if (vGrav == Gravity.BOTTOM) {
+                        vOff = vSpace - layH;
+                    }
+                }
+                cv.translate(tv.getCompoundPaddingLeft() - tv.getScrollX(), padTop + vOff - tv.getScrollY());
+                lay.draw(cv);
+            } finally {
+                cv.restoreToCount(saved);
+            }
+        } else if (label.getBackground() == null) {
             label.draw(cv);
-        } finally {
-            if (bg != null) label.setBackground(bg);
+        } else {
+            return null;
         }
         int minX = w;
         int minY = h;
@@ -1360,12 +1384,13 @@ public final class GboardLiquidGlassRuntime {
 
     private static boolean hasPaintedForeground(View softKeyView) {
         Drawable fg = softKeyView.getForeground();
-        return fg != null && paintsShape(fg, 0);
+        if (fg == null || STRIPPED_FOREGROUNDS.containsKey(fg)) return false;
+        return paintsShape(fg, 0);
     }
 
     private static void stripKeyForeground(View softKeyView) {
         Drawable fg = softKeyView.getForeground();
-        if (fg == null || !paintsShape(fg, 0)) return;
+        if (fg == null || STRIPPED_FOREGROUNDS.containsKey(fg) || !paintsShape(fg, 0)) return;
         SAVED_ORIGINAL_FOREGROUNDS.putIfAbsent(softKeyView, fg);
         if (isShapeDrawable(fg)) {
             softKeyView.setForeground(null);
@@ -1373,6 +1398,7 @@ public final class GboardLiquidGlassRuntime {
         }
         fg.mutate();
         hideShapeLayers(fg, 0);
+        STRIPPED_FOREGROUNDS.put(fg, Boolean.TRUE);
         fg.invalidateSelf();
     }
 
@@ -1470,15 +1496,21 @@ public final class GboardLiquidGlassRuntime {
             lastKnownDark = true;
             return true;
         }
-        TextView tv = softKeyView != null ? mainText(softKeyView) : null;
-        if (tv != null) {
-            int color = tv.getCurrentTextColor();
-            float r = android.graphics.Color.red(color) / 255f;
-            float g = android.graphics.Color.green(color) / 255f;
-            float b = android.graphics.Color.blue(color) / 255f;
-            float lum = 0.2126f * r + 0.7152f * g + 0.0722f * b;
-            lastKnownDark = lum > 0.55f;
-            return lastKnownDark;
+        if (softKeyView != null
+                && !isImeActionId(softKeyView)
+                && !isActionTag(softKeyView)
+                && !isInHeader(softKeyView)
+                && !isCandidateKey(softKeyView)) {
+            TextView tv = mainText(softKeyView);
+            if (tv != null) {
+                int color = tv.getCurrentTextColor();
+                float r = android.graphics.Color.red(color) / 255f;
+                float g = android.graphics.Color.green(color) / 255f;
+                float b = android.graphics.Color.blue(color) / 255f;
+                float lum = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+                lastKnownDark = lum > 0.55f;
+                return lastKnownDark;
+            }
         }
         return lastKnownDark;
     }
@@ -1651,7 +1683,11 @@ public final class GboardLiquidGlassRuntime {
             return next;
         }
 
+        private boolean reconciling;
+        private long lastLayoutReconcileMs;
+
         private void onLayoutPass() {
+            if (reconciling) return;
             try {
                 View root = rootRef.get();
                 if (root == null || hidden || !root.isShown()
@@ -1660,8 +1696,7 @@ public final class GboardLiquidGlassRuntime {
                 }
                 Context context = root.getContext();
                 if (context == null) return;
-                structureDirty = true;
-                keysDirty = true;
+                long now = SystemClock.uptimeMillis();
                 try {
                     dev.jason.gboardpatches.extension.accesspoint.GboardAccessPointContributionsRuntime
                             .refreshLocalizedLabelsIfNeeded(context);
@@ -1676,17 +1711,29 @@ public final class GboardLiquidGlassRuntime {
                 int sig = computeTreeSig(root);
                 if (sig != lastTreeSig) {
                     lastTreeSig = sig;
-                    List<View> found = new ArrayList<>();
-                    sweepSoftKeys(root, found);
-                    hintsOn = detectHints(found);
-                    stdKeyW = measureStdKeyWidth(found);
-                    boolean dark = isDarkTheme(context, found.isEmpty() ? null : found.get(0));
-                    GboardLiquidGlassGoo.setKeys(found);
-                    for (int i = 0; i < found.size(); i++) {
-                        View key = found.get(i);
-                        TRACKED_SOFT_KEYS.put(key, Boolean.TRUE);
-                        reconcileSoftKey(key, context, cfg, dark, hintsOn, stdKeyW);
+                    structureDirty = true;
+                    keysDirty = true;
+                    lastLayoutReconcileMs = now;
+                    reconciling = true;
+                    try {
+                        List<View> found = new ArrayList<>();
+                        sweepSoftKeys(root, found);
+                        hintsOn = detectHints(found);
+                        stdKeyW = measureStdKeyWidth(found);
+                        boolean dark = isDarkTheme(context, found.isEmpty() ? null : found.get(0));
+                        GboardLiquidGlassGoo.setKeys(found);
+                        for (int i = 0; i < found.size(); i++) {
+                            View key = found.get(i);
+                            TRACKED_SOFT_KEYS.put(key, Boolean.TRUE);
+                            reconcileSoftKey(key, context, cfg, dark, hintsOn, stdKeyW);
+                        }
+                    } finally {
+                        reconciling = false;
                     }
+                } else if ((now - lastLayoutReconcileMs) >= 500L) {
+                    lastLayoutReconcileMs = now;
+                    structureDirty = true;
+                    keysDirty = true;
                 }
             } catch (Throwable ignored) {
             }
@@ -1695,6 +1742,7 @@ public final class GboardLiquidGlassRuntime {
         private final List<View> scratchKeys = new ArrayList<>();
 
         private void onBeforeDraw() {
+            if (reconciling) return;
             try {
                 View root = rootRef.get();
                 if (root == null) return;
@@ -1732,29 +1780,34 @@ public final class GboardLiquidGlassRuntime {
                 lastReconciledConfigVersion = configVersion;
                 lastPeriodicCheckMs = now;
 
-                updateTiltSensor(root, cfg);
-                boolean dark = isDarkTheme(context);
-                scratchKeys.clear();
-                for (View key : TRACKED_SOFT_KEYS.keySet()) {
-                    if (key != null
-                            && key.getRootView() == root
-                            && key.isShown()
-                            && key.getWidth() > 0
-                            && key.getHeight() > 0) {
-                        scratchKeys.add(key);
+                reconciling = true;
+                try {
+                    updateTiltSensor(root, cfg);
+                    boolean dark = isDarkTheme(context);
+                    scratchKeys.clear();
+                    for (View key : TRACKED_SOFT_KEYS.keySet()) {
+                        if (key != null
+                                && key.getRootView() == root
+                                && key.isShown()
+                                && key.getWidth() > 0
+                                && key.getHeight() > 0) {
+                            scratchKeys.add(key);
+                        }
                     }
-                }
-                if (runFullPass) {
-                    GboardLiquidGlassGoo.setKeys(scratchKeys);
-                    hintsOn = detectHints(scratchKeys);
-                    stdKeyW = measureStdKeyWidth(scratchKeys);
-                }
-                for (int i = 0; i < scratchKeys.size(); i++) {
-                    reconcileSoftKey(scratchKeys.get(i), context, cfg, dark, hintsOn, stdKeyW);
-                }
-                if (runFullPass || periodicDue) {
-                    reconcileExtraGlassViews(root, cfg, dark);
-                    updateTranslateGlow(root, cfg.translateGlow);
+                    if (runFullPass) {
+                        GboardLiquidGlassGoo.setKeys(scratchKeys);
+                        hintsOn = detectHints(scratchKeys);
+                        stdKeyW = measureStdKeyWidth(scratchKeys);
+                    }
+                    for (int i = 0; i < scratchKeys.size(); i++) {
+                        reconcileSoftKey(scratchKeys.get(i), context, cfg, dark, hintsOn, stdKeyW);
+                    }
+                    if (runFullPass || periodicDue) {
+                        reconcileExtraGlassViews(root, cfg, dark);
+                        updateTranslateGlow(root, cfg.translateGlow);
+                    }
+                } finally {
+                    reconciling = false;
                 }
             } catch (Throwable ignored) {
             }
@@ -2150,8 +2203,11 @@ public final class GboardLiquidGlassRuntime {
                 RectF pillRect = computePillRect(v, dp, contentUnion);
                 drawable.setCustomPillRect(pillRect);
                 if (v instanceof ViewGroup pillGroup) {
-                    boolean hasCardThumb = containsCardView(pillGroup, 0);
-                    if (!contentUnion.isEmpty()) {
+                    String pillXSig = pillGroup.getWidth() + "x" + pillGroup.getHeight()
+                            + ":" + pillGroup.getChildCount()
+                            + ":" + Math.round(pillRect.left) + ":" + Math.round(pillRect.right);
+                    if (!pillXSig.equals(CENTERED_PILL_X_SIG.get(pillGroup)) && !contentUnion.isEmpty()) {
+                        boolean hasCardThumb = containsCardView(pillGroup, 0);
                         float dx = pillRect.centerX() - contentUnion.centerX();
                         if (hasCardThumb && contentUnion.right + dx + 6f * dp <= pillRect.right) {
                             float opt = Math.min(1.5f * dp, pillRect.right - 6f * dp - (contentUnion.right + dx));
@@ -2165,6 +2221,7 @@ public final class GboardLiquidGlassRuntime {
                                 }
                             }
                         }
+                        CENTERED_PILL_X_SIG.put(pillGroup, pillXSig);
                     }
                     ArrayList<View> leaves = new ArrayList<>();
                     collectAll(pillGroup, leaves);
