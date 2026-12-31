@@ -809,8 +809,26 @@ public final class GboardLiquidGlassRuntime {
         }
         Layout lay = t.getLayout();
         if (lay.getLineCount() <= 0) return null;
-        t.getDrawingRect(tmp);
-        key.offsetDescendantRectToMyCoords(t, tmp);
+        int left = 0;
+        int top = 0;
+        View cur = t;
+        while (cur != null && cur != key) {
+            left += cur.getLeft();
+            top += cur.getTop();
+            if (cur != t) {
+                left += Math.round(cur.getTranslationX());
+                top += Math.round(cur.getTranslationY());
+            }
+            ViewParent p = cur.getParent();
+            if (p instanceof View pv) {
+                left -= pv.getScrollX();
+                top -= pv.getScrollY();
+                cur = pv;
+            } else {
+                break;
+            }
+        }
+        tmp.set(left, top, left + t.getWidth(), top + t.getHeight());
         float ox = tmp.left + t.getTotalPaddingLeft() + lay.getLineLeft(0) - t.getScrollX();
         float base = tmp.top + t.getTotalPaddingTop() + lay.getLineBaseline(0) - t.getScrollY();
         CharSequence s = t.getText();
