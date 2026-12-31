@@ -2229,6 +2229,9 @@ public final class GboardLiquidGlassRuntime {
         }
     }
 
+    private static final Map<View, View.OnLayoutChangeListener> PENDING_EXTRA_GLASS_LAYOUT =
+            new WeakHashMap<>();
+
     public static void reconcileExtraGlassSubtree(View view) {
         if (view == null) return;
         try {
@@ -2243,24 +2246,45 @@ public final class GboardLiquidGlassRuntime {
             boolean dark = isDarkTheme(context);
             if (view.isShown() && view.getWidth() > 0 && view.getHeight() > 0) {
                 reconcileExtraGlassViews(view, cfg, dark);
-            } else {
-                view.post(() -> {
+                return;
+            }
+            if (PENDING_EXTRA_GLASS_LAYOUT.containsKey(view)) {
+                return;
+            }
+            View.OnLayoutChangeListener oneShot = new View.OnLayoutChangeListener() {
+                @Override
+                public void onLayoutChange(
+                        View v,
+                        int left,
+                        int top,
+                        int right,
+                        int bottom,
+                        int oldLeft,
+                        int oldTop,
+                        int oldRight,
+                        int oldBottom) {
+                    if ((right - left) <= 0 || (bottom - top) <= 0) {
+                        return;
+                    }
+                    v.removeOnLayoutChangeListener(this);
+                    PENDING_EXTRA_GLASS_LAYOUT.remove(v);
                     try {
-                        if (!view.isAttachedToWindow() || !view.isShown()
-                                || view.getWidth() <= 0 || view.getHeight() <= 0) {
+                        if (!v.isAttachedToWindow() || !v.isShown()) {
                             return;
                         }
-                        Context c = view.getContext();
+                        Context c = v.getContext();
                         if (c == null) return;
-                        View r = view.getRootView();
+                        View r = v.getRootView();
                         RootWatcher w = r != null ? WATCHED_ROOTS.get(r) : null;
                         ConfigSnapshot snap = w != null ? w.getConfig(c) : readConfigSnapshot(c);
                         if (!snap.enabled) return;
-                        reconcileExtraGlassViews(view, snap, isDarkTheme(c));
+                        reconcileExtraGlassViews(v, snap, isDarkTheme(c));
                     } catch (Throwable ignored) {
                     }
-                });
-            }
+                }
+            };
+            PENDING_EXTRA_GLASS_LAYOUT.put(view, oneShot);
+            view.addOnLayoutChangeListener(oneShot);
         } catch (Throwable ignored) {
         }
     }
