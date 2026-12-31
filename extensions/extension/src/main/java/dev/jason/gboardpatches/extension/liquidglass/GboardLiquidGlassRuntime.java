@@ -408,13 +408,17 @@ public final class GboardLiquidGlassRuntime {
             }
             boolean hintsOn = watcher != null && watcher.hintsOn;
             float stdKeyW = watcher != null ? watcher.stdKeyW : 0f;
-            reconcileSoftKey(softKeyView, context, cfg, isDarkTheme(context, softKeyView), hintsOn, stdKeyW);
+            boolean hintsPending = reconcileSoftKey(
+                    softKeyView, context, cfg, isDarkTheme(context, softKeyView), hintsOn, stdKeyW);
+            if (hintsPending && watcher != null) {
+                watcher.scheduleHintRetry();
+            }
         } catch (Throwable ignored) {
             // Visual key styling must never disrupt typing or key binding.
         }
     }
 
-    private static void reconcileSoftKey(
+    private static boolean reconcileSoftKey(
             View softKeyView,
             Context context,
             ConfigSnapshot cfg,
@@ -432,13 +436,13 @@ public final class GboardLiquidGlassRuntime {
                 softKeyView.setBackground(SAVED_ORIGINAL_BACKGROUNDS.get(softKeyView));
             }
             stripKeyForeground(softKeyView);
-            return;
+            return false;
         }
         Target target = (candidateKey || clipboardItem)
                 ? new Target(softKeyView, false, candidateKey)
                 : resolveKeycapTarget(softKeyView, context);
         if (target == null) {
-            return;
+            return false;
         }
         float dp = softKeyView.getResources().getDisplayMetrics().density;
         Drawable currentBg = softKeyView.getBackground();
@@ -452,6 +456,7 @@ public final class GboardLiquidGlassRuntime {
                     cfg.jellyEnabled && !clipboardItem && !accessPointItem);
             existing.updateFineTune(cfg.thicknessPct, cfg.depthPct);
             existing.setHintsOn(hintsOn);
+            boolean hintsPending = false;
             if (clipboardItem) {
                 existing.setPanelMode(14f * dp);
             } else if (accessPointItem) {
@@ -462,10 +467,10 @@ public final class GboardLiquidGlassRuntime {
                 ensureHeaderIconContrast(softKeyView, target, dark);
                 applyEdgeKeyWidth(softKeyView, existing, target, stdKeyW);
                 nudgeMainContentY(softKeyView, target, dp);
-                placeHintsIfNeeded(softKeyView, existing, target, hintsOn, dark);
+                hintsPending = placeHintsIfNeeded(softKeyView, existing, target, hintsOn, dark);
             }
             GboardLiquidGlassShader.trackKey(softKeyView);
-            return;
+            return hintsPending;
         }
 
         if (currentBg != null && !(currentBg instanceof GboardLiquidGlassKeyDrawable)) {
@@ -497,6 +502,7 @@ public final class GboardLiquidGlassRuntime {
         }
         drawable.updateFineTune(cfg.thicknessPct, cfg.depthPct);
         drawable.setHintsOn(hintsOn);
+        boolean hintsPending = false;
         if (clipboardItem) {
             drawable.setPanelMode(14f * dp);
         } else if (accessPointItem) {
@@ -507,9 +513,10 @@ public final class GboardLiquidGlassRuntime {
             ensureHeaderIconContrast(softKeyView, target, dark);
             applyEdgeKeyWidth(softKeyView, drawable, target, stdKeyW);
             nudgeMainContentY(softKeyView, target, dp);
-            placeHintsIfNeeded(softKeyView, drawable, target, hintsOn, dark);
+            hintsPending = placeHintsIfNeeded(softKeyView, drawable, target, hintsOn, dark);
         }
         GboardLiquidGlassShader.trackKey(softKeyView);
+        return hintsPending;
     }
 
     private static void applyEdgeKeyWidth(
@@ -643,25 +650,30 @@ public final class GboardLiquidGlassRuntime {
         }
     }
 
-    private static void placeHintsIfNeeded(
+    private static long lastHintDiagLogMs;
+
+    private static boolean placeHintsIfNeeded(
             View softKeyView,
             GboardLiquidGlassKeyDrawable drawable,
             Target target,
             boolean hintsOn,
             boolean dark) {
-        if (target.pillShape || !(softKeyView instanceof ViewGroup group)) return;
+        if (target.pillShape || !(softKeyView instanceof ViewGroup group)) return false;
         RectF cap = drawable.getCapRect();
-        if (cap == null || cap.isEmpty()) return;
+        if (cap == null || cap.isEmpty()) {
+            return true;
+        }
         float radius = drawable.getCornerRadius();
         if (hintCurrent(softKeyView, cap, radius, hintsOn)) {
-            return;
+            return false;
         }
-        placeHints(group, cap, radius, hintsOn, dark);
+        return placeHints(group, cap, radius, hintsOn, dark);
     }
 
-    private static void placeHints(ViewGroup key, RectF cap, float radius, boolean hintsOn, boolean dark) {
+    private static boolean placeHints(ViewGroup key, RectF cap, float radius, boolean hintsOn, boolean dark) {
         float dp = key.getResources().getDisplayMetrics().density;
         boolean pending = false;
+        String pendingReason = null;
         try {
             TextView main = mainText(key);
             ArrayList<View> all = new ArrayList<>();
@@ -672,13 +684,19 @@ public final class GboardLiquidGlassRuntime {
             RectF letter = null;
             for (int i = 0; i < all.size(); i++) {
                 View v = all.get(i);
-                if (!(v instanceof TextView t) || v == main || v.getVisibility() != View.VISIBLE || v.getWidth() == 0) {
+                if (!(v instanceof TextView t) || v == main || v.getVisibility() != View.VISIBLE) {
                     continue;
                 }
                 CharSequence text = t.getText();
                 if (text == null || text.length() == 0) continue;
+                if (v.getWidth() == 0) {
+                    pending = true;
+                    pendingReason = "w0";
+                    continue;
+                }
                 if (t.getLayout() == null) {
                     pending = true;
+                    pendingReason = "layNull";
                     continue;
                 }
                 RectF ink = glyphBox(key, t, vr);
@@ -687,6 +705,7 @@ public final class GboardLiquidGlassRuntime {
                     letter = renderedInk(key, main);
                     if (letter == null) {
                         pending = true;
+                        pendingReason = "letterNull";
                         break;
                     }
                     letter.inset(-gap, -gap);
@@ -734,12 +753,21 @@ public final class GboardLiquidGlassRuntime {
             }
         } catch (Throwable ignored) {
             pending = true;
+            pendingReason = "err";
         }
         HintSig prev = SAVED_HINT_SIGS.get(key);
         int tries = prev != null ? prev.tries : 0;
         if (pending && tries + 1 < 6) {
             HintSig retrySig = new HintSig(null, null, hintsOn, 0L, 0f, tries + 1);
             SAVED_HINT_SIGS.put(key, retrySig);
+            long now = SystemClock.uptimeMillis();
+            if (now - lastHintDiagLogMs >= 2000L) {
+                lastHintDiagLogMs = now;
+                dev.jason.gboardpatches.extension.diagnostics.GboardLogManager.log(
+                        "LiquidGlass",
+                        "hints pending reason=" + pendingReason + " tries=" + (tries + 1));
+            }
+            return true;
         } else {
             TextView main = mainText(key);
             CharSequence label = main != null ? main.getText() : null;
@@ -750,6 +778,7 @@ public final class GboardLiquidGlassRuntime {
                     hintGeometrySignature(key, main),
                     radius,
                     0));
+            return false;
         }
     }
 
@@ -1621,8 +1650,43 @@ public final class GboardLiquidGlassRuntime {
             attachIfNeeded();
         }
 
+        private int hintRetryBudget = 6;
+        private boolean hintRetryPosted;
+
+        private final Runnable hintRetryRunnable = new Runnable() {
+            @Override
+            public void run() {
+                hintRetryPosted = false;
+                View root = rootRef.get();
+                if (hidden || root == null || !root.isAttachedToWindow()
+                        || !root.isShown() || root.getWindowVisibility() != View.VISIBLE) {
+                    return;
+                }
+                keysDirty = true;
+                onBeforeDraw();
+            }
+        };
+
+        void scheduleHintRetry() {
+            if (hintRetryPosted || hidden || hintRetryBudget <= 0) return;
+            View root = rootRef.get();
+            if (root == null || !root.isAttachedToWindow()) return;
+            hintRetryBudget--;
+            hintRetryPosted = true;
+            root.postDelayed(hintRetryRunnable, 24L);
+        }
+
+        private void cancelHintRetry() {
+            hintRetryPosted = false;
+            View root = rootRef.get();
+            if (root != null) {
+                root.removeCallbacks(hintRetryRunnable);
+            }
+        }
+
         void markKeyBound() {
             keysDirty = true;
+            hintRetryBudget = 6;
             if (hidden) {
                 hidden = false;
                 attachIfNeeded();
@@ -1633,11 +1697,13 @@ public final class GboardLiquidGlassRuntime {
             hidden = false;
             structureDirty = true;
             keysDirty = true;
+            hintRetryBudget = 6;
             attachIfNeeded();
         }
 
         void onWindowHidden() {
             hidden = true;
+            cancelHintRetry();
             detachObservers();
             View root = rootRef.get();
             if (root != null) {
@@ -1667,6 +1733,7 @@ public final class GboardLiquidGlassRuntime {
             hidden = false;
             structureDirty = true;
             keysDirty = true;
+            hintRetryBudget = 6;
             attachIfNeeded();
             updateTiltSensor(v, getConfig(v.getContext()));
         }
@@ -1674,6 +1741,7 @@ public final class GboardLiquidGlassRuntime {
         @Override
         public void onViewDetachedFromWindow(View v) {
             hidden = true;
+            cancelHintRetry();
             GboardLiquidGlassGoo.cancel(v);
             detachObservers();
             GboardLiquidGlassShader.setTiltLightActive(v, v.getContext(), false);
@@ -1734,7 +1802,9 @@ public final class GboardLiquidGlassRuntime {
                     lastTreeSig = sig;
                     structureDirty = true;
                     keysDirty = true;
+                    hintRetryBudget = 6;
                     lastLayoutReconcileMs = now;
+                    boolean anyHintsPending = false;
                     reconciling = true;
                     try {
                         List<View> found = new ArrayList<>();
@@ -1746,15 +1816,21 @@ public final class GboardLiquidGlassRuntime {
                         for (int i = 0; i < found.size(); i++) {
                             View key = found.get(i);
                             TRACKED_SOFT_KEYS.put(key, Boolean.TRUE);
-                            reconcileSoftKey(key, context, cfg, dark, hintsOn, stdKeyW);
+                            if (reconcileSoftKey(key, context, cfg, dark, hintsOn, stdKeyW)) {
+                                anyHintsPending = true;
+                            }
                         }
                     } finally {
                         reconciling = false;
                     }
-                } else if ((now - lastLayoutReconcileMs) >= 500L) {
+                    if (anyHintsPending) {
+                        scheduleHintRetry();
+                    }
+                } else if ((now - lastLayoutReconcileMs) >= 120L) {
                     lastLayoutReconcileMs = now;
                     structureDirty = true;
                     keysDirty = true;
+                    hintRetryBudget = 6;
                 }
             } catch (Throwable ignored) {
             }
@@ -1801,6 +1877,7 @@ public final class GboardLiquidGlassRuntime {
                 lastReconciledConfigVersion = configVersion;
                 lastPeriodicCheckMs = now;
 
+                boolean anyHintsPending = false;
                 reconciling = true;
                 try {
                     updateTiltSensor(root, cfg);
@@ -1821,7 +1898,9 @@ public final class GboardLiquidGlassRuntime {
                         stdKeyW = measureStdKeyWidth(scratchKeys);
                     }
                     for (int i = 0; i < scratchKeys.size(); i++) {
-                        reconcileSoftKey(scratchKeys.get(i), context, cfg, dark, hintsOn, stdKeyW);
+                        if (reconcileSoftKey(scratchKeys.get(i), context, cfg, dark, hintsOn, stdKeyW)) {
+                            anyHintsPending = true;
+                        }
                     }
                     if (runFullPass || periodicDue) {
                         reconcileExtraGlassViews(root, cfg, dark);
@@ -1829,6 +1908,9 @@ public final class GboardLiquidGlassRuntime {
                     }
                 } finally {
                     reconciling = false;
+                }
+                if (anyHintsPending) {
+                    scheduleHintRetry();
                 }
             } catch (Throwable ignored) {
             }
