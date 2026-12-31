@@ -1055,6 +1055,8 @@ public final class GboardSecondToolbarRuntime {
         boolean alignedLive = syncHeaderAlignment(
                 toolbarView, headerHolder, metrics.iconSizePx, alignmentMode, visibleCount);
         boolean tintedLive = syncHeaderIconTint(toolbarView, headerHolder);
+        dev.jason.gboardpatches.extension.liquidglass.GboardLiquidGlassRuntime
+                .reconcileExtraGlassSubtree(toolbarView);
         return alignedLive && tintedLive && headerHolder.getWidth() > 0;
     }
 
@@ -2096,10 +2098,14 @@ public final class GboardSecondToolbarRuntime {
         }
         int rippleColor = (tintColor & 0x00FFFFFF) | 0x26000000;
         int rippleRadius = dp(toolbarView.getContext(), 18);
+        boolean liquidGlassActive = GboardLiquidGlassSettings.isEnabled(toolbarView.getContext());
         for (int index = 0; index < buttonsRow.getChildCount(); index++) {
             View item = buttonsRow.getChildAt(index);
-            item.setBackground(buttonBackground(
-                    toolbarView.getContext(), tintColor, rippleColor, rippleRadius));
+            if (!(liquidGlassActive
+                    && item.getBackground() instanceof dev.jason.gboardpatches.extension.liquidglass.GboardLiquidGlassKeyDrawable)) {
+                item.setBackground(buttonBackground(
+                        toolbarView.getContext(), tintColor, rippleColor, rippleRadius));
+            }
             if (item instanceof ViewGroup itemGroup && itemGroup.getChildCount() > 0) {
                 View content = itemGroup.getChildAt(0);
                 if (content instanceof ImageView iconView) {

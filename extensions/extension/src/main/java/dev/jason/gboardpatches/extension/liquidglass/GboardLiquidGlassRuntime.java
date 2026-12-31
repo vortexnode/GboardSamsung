@@ -2229,6 +2229,58 @@ public final class GboardLiquidGlassRuntime {
         }
     }
 
+    public static void reconcileExtraGlassSubtree(View view) {
+        if (view == null) return;
+        try {
+            Context context = view.getContext();
+            if (context == null) return;
+            View root = view.getRootView();
+            RootWatcher watcher = root != null ? WATCHED_ROOTS.get(root) : null;
+            ConfigSnapshot cfg = watcher != null
+                    ? watcher.getConfig(context)
+                    : readConfigSnapshot(context);
+            if (!cfg.enabled) return;
+            boolean dark = isDarkTheme(context);
+            if (view.isShown() && view.getWidth() > 0 && view.getHeight() > 0) {
+                reconcileExtraGlassViews(view, cfg, dark);
+            } else {
+                view.post(() -> {
+                    try {
+                        if (!view.isAttachedToWindow() || !view.isShown()
+                                || view.getWidth() <= 0 || view.getHeight() <= 0) {
+                            return;
+                        }
+                        Context c = view.getContext();
+                        if (c == null) return;
+                        View r = view.getRootView();
+                        RootWatcher w = r != null ? WATCHED_ROOTS.get(r) : null;
+                        ConfigSnapshot snap = w != null ? w.getConfig(c) : readConfigSnapshot(c);
+                        if (!snap.enabled) return;
+                        reconcileExtraGlassViews(view, snap, isDarkTheme(c));
+                    } catch (Throwable ignored) {
+                    }
+                });
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void reconcileClipboardDescendant(View descendant) {
+        if (descendant == null) return;
+        try {
+            View cur = descendant;
+            for (int depth = 0; depth < 8 && cur != null; depth++) {
+                if (hasSemanticToken(cur, CLIPBOARD_ITEM_TAG)) {
+                    reconcileExtraGlassSubtree(cur);
+                    return;
+                }
+                ViewParent p = cur.getParent();
+                cur = p instanceof View pv ? pv : null;
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static void reconcileExtraGlassViews(View v, ConfigSnapshot cfg, boolean dark) {
         if (v == null || !v.isShown() || v.getWidth() <= 0 || v.getHeight() <= 0) return;
         if (TRACKED_SOFT_KEYS.containsKey(v)) return;

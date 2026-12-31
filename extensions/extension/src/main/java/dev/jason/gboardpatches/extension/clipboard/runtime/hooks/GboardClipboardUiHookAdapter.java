@@ -156,6 +156,8 @@ final class GboardClipboardUiHookAdapter {
             return;
         }
         TextView textView = (TextView) labelViewObject;
+        dev.jason.gboardpatches.extension.liquidglass.GboardLiquidGlassRuntime
+                .reconcileClipboardDescendant(textView);
 
         List<Object> items = adapterItems(handles, receiver);
         if (items == null || position < 0 || position >= items.size()) {
